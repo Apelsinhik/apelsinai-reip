@@ -1,0 +1,11 @@
+{
+  "corpora": {
+    "dev": "9f1610c60f7db98fc604fbb15fb8c7cee59aec8459eacf641682fb4b6f786ec6",
+    "control": "61cb35fe70dfec0e800c7fcca7bbf499170be376b22b9ce6d93ef3bde5466bc5"
+  },
+  "phase_051_corpus_sha256": "3e1534b676a72058eecdae2df3cf681733381c5edee23e901c6df85347800127",
+  "duplicate_pairs": 3210,
+  "max_sequence_ratio": 0.726027397260274,
+  "max_token_jaccard": 0.375,
+  "threshold": 0.75
+}

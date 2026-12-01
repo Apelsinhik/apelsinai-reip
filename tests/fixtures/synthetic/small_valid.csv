@@ -1,0 +1,4 @@
+price,area,rooms,latitude,longitude,description,category,source_listing_id,published_at,fixture_origin
+4750000,35,1,59.95,30.21,Синтетическая квартира А,apartment,SYN-001,2026-01-15,synthetic
+7600000,50,2,59.91,30.28,Синтетическая квартира Б,apartment,SYN-002,2026-01-17,synthetic
+10400000,65,3,59.88,30.44,Синтетическая квартира В,apartment,SYN-003,2026-01-20,synthetic

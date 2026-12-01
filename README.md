@@ -1,0 +1,154 @@
+# APELSINAI — Real Estate Intelligence Platform
+
+*AI-Powered Real Estate Analytics & Geospatial Intelligence*
+
+[Документация на русском](README.ru.md) · [Local setup](#local-setup) · [Application screenshots](#application-screenshots) · [Manual acceptance](docs/07_release/Manual-UAT-Guide.md)
+
+## Product overview
+
+REIP is a desktop-first workspace for local real estate analysis in the APELSINAI ecosystem. It grew out of independent academic research at ITMO in 2023. The engineering preview takes a synthetic CSV from import and validation through a versioned registry and reproducible market analytics. State cadastral functions are outside the product scope.
+
+The product vision combines auditable ingestion, geospatial analysis, and evidence-backed enrichment in a local research environment. The interface uses a graphite and white workspace with an orange accent. [Product vision](docs/00_project_management/Product-Vision.md), [development status](docs/00_project_management/Project-Status.md), [roadmap](docs/00_project_management/Project-Roadmap.md).
+
+## Current development status
+
+| Status | Scope |
+|---|---|
+| Implemented | Local service overview, synthetic CSV preview and column mapping, background import, dataset versions, listing registry, record details and provenance, data-quality reconciliation, market charts, and service diagnostics. |
+| Research / Experimental | CPU inference, rule-based extraction, conditional LLM routing, evidence verification, and synthetic benchmarks. Candidates require human review. The research components run independently of the application interface. |
+| Planned | Permissioned acquisition, GIS and spatial intelligence, machine learning, Feature Engineering Studio, and Mathematical Model Builder. Avito and Cian are target sources subject to authorized access. |
+| Blocked | Historical Dataset Integration requires confirmed access and processing rights. |
+| Accepted | Phase 05.1B as a research baseline and the Phase 05.1C Product Preview at the technical gate. |
+| Pending | Manual user acceptance and the project source license. The first release proposal is `v0.1.0-alpha.1`. The clean publication package has its own GitHub gate. |
+
+Phase 05.1D authorizes a separate public history based on the reviewed publication package. The original research history remains local. Publication requires a verified author identity, a confirmed GitHub destination, content and regression checks, and verification of the first push. [Publication audit](docs/04_data_governance/Public-Publication-Audit.md), [proposed development workflow](docs/00_project_management/Project-Roadmap.md#предложение-по-дальнейшей-разработке).
+
+## Implemented features
+
+- Attest a CSV as synthetic, preview its contents, map columns, track progress, and reuse a matching import for the same dataset.
+- Inspect version profiles, accepted and quarantined rows, exact duplicates, source columns, and per-field provenance.
+- Filter, sort, and page through records, then open the normalized values and original fields for a selected row.
+- Calculate observed price, area, and room distributions from the selected imported version. Analytical figures include accepted synthetic asking prices.
+- Check API, PostgreSQL, and storage readiness from the Overview and Settings screens.
+
+## Application screenshots
+
+The gallery uses captures of the local application in Microsoft Edge with synthetic data. The [manual acceptance guide](docs/07_release/Manual-UAT-Guide.md) explains how to reproduce the views.
+
+![APELSINAI REIP overview with local service checks and the synthetic dataset](docs/assets/screenshots/overview.png)
+
+| View | Capture |
+|---|---|
+| Overview | [Local services and dataset overview](docs/assets/screenshots/overview.png) |
+| Data Acquisition | [Synthetic CSV upload](docs/assets/screenshots/data-acquisition.png) |
+| CSV Import Preview | [Source rows and column mapping](docs/assets/screenshots/csv-import-preview.png) |
+| Dataset Management | [Version profile and source](docs/assets/screenshots/datasets.png) |
+| Property Registry | [Registry table and controls](docs/assets/screenshots/registry.png) |
+| Property Record Details | [Normalized values, original fields, and provenance](docs/assets/screenshots/property-details.png) |
+| Data Quality | [Reconciliation and issue counts](docs/assets/screenshots/data-quality.png) |
+| Market Analytics | [Measures and distributions](docs/assets/screenshots/market-analytics.png) |
+| Settings | [Local service diagnostics](docs/assets/screenshots/settings.png) |
+
+## System architecture and stack
+
+The React and TypeScript frontend runs through Vite on loopback. A Python FastAPI backend validates input, executes jobs, and exposes OpenAPI. PostgreSQL stores access controls, dataset versions, jobs, and data lineage. The CSV pipeline writes normalized Polars batches to Parquet. DuckDB computes analytical reads, and ECharts displays the results.
+
+```mermaid
+flowchart LR
+  U["React workspace"] --> A["FastAPI"]
+  A --> P["PostgreSQL metadata"]
+  A --> W["CSV import worker"]
+  W --> F["Versioned Parquet"]
+  A --> D["DuckDB analytics"]
+  D --> F
+```
+
+[Architecture](docs/03_architecture/Solution-Architecture.md) · [Diagrams](docs/03_architecture/Architecture-Diagrams.md) · [API catalog](docs/03_architecture/API-Catalogue.md) · [Architecture decisions](docs/03_architecture/Architecture-Decision-Records.md)
+
+## Local AI engine · research
+
+Phase 05.1B compared Qwen3 1.7B, Qwen3 4B Instruct, deterministic rules and a hybrid on 24 held-out synthetic listings with 66 labeled values. Rules recovered 55 evidence-grounded values without LLM calls. The hybrid recovered 59 with 18 calls, with one incorrect candidate surviving validation. Evidence-backed review remains a research priority. Embedding model evaluation, GPU profiles, and cloud compute remain proposed. [Comparative benchmark](docs/05_ai_ml/Comparative-LLM-Benchmark-Report.md), [AI architecture](docs/05_ai_ml/Proposed-AI-Engine-Architecture.md), [model selection](docs/05_ai_ml/Model-Selection-Recommendation.md).
+
+## Repository structure
+
+| Path | Contents |
+|---|---|
+| [`backend/reip`](backend/reip/) | Local API, migrations, import jobs, registry, storage, and analytical service |
+| [`frontend`](frontend/) | React workspace and Playwright scenario |
+| [`tests`](tests/) | Python checks and synthetic fixtures |
+| [`scripts`](scripts/) | Local PostgreSQL controls, demo generation, and bench utilities |
+| [`docs`](docs/) | Architecture, requirements, benchmark reports, and release guides |
+
+## Local setup
+
+The verified local profile uses Windows x64 with PowerShell, Python 3.12, PostgreSQL 16, and Microsoft Edge. The frontend requires Node.js 20 from 20.19 onward, or 22.12 and newer. A development session uses ports 55432 for the dedicated database, 8000 for the API, and 5173 for the UI. Keep enough space for dependency caches, local imports, and Parquet outputs. The Python and Node dependencies are pinned by their lock files.
+
+Run these commands in PowerShell from the repository root.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --cache-dir .\.pip-cache -r .\backend\requirements.lock
+npm.cmd --prefix .\frontend ci --ignore-scripts --no-audit --no-fund --cache .\frontend\.npm-cache
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Local-Postgres.ps1 -Action Start
+.\.venv\Scripts\python.exe -m backend.reip.cli migrate
+```
+
+The start script initializes a dedicated local cluster, local application and test databases, and a local `.env` on first use. With a nondefault PostgreSQL installation, supply its bin directory via `-PgBin`. An independently configured local cluster can use the settings in [`.env.example`](.env.example). [Environment guide](docs/07_release/Development-Environment-Guide.md), [startup guide](docs/07_release/Local-Startup-Guide.md).
+
+Start the API and frontend in separate terminals from the repository root.
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.reip.main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+```powershell
+npm.cmd --prefix .\frontend run dev
+```
+
+| Local surface | Address |
+|---|---|
+| Application | [127.0.0.1:5173](http://127.0.0.1:5173/) |
+| API base | `http://127.0.0.1:8000/` |
+| API docs | [127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) |
+| Health | [127.0.0.1:8000/healthz](http://127.0.0.1:8000/healthz) |
+| Readiness | [127.0.0.1:8000/readyz](http://127.0.0.1:8000/readyz) |
+
+Readiness should report `ready` with database and storage both `ok`. The API contract lists the available endpoints under `/api/v1/research`. Stop the API and Vite with `Ctrl+C` in their terminals, then stop the dedicated database. Restart with the startup commands above.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Local-Postgres.ps1 -Action Stop
+```
+
+## Synthetic demo dataset
+
+Import [`apelsinai_demo.csv`](tests/fixtures/synthetic/apelsinai_demo.csv) through Data Acquisition. The 1,200 rows include five exact duplicates and five invalid price or area records. The expected balance is 1,190 accepted, five quarantined, and five excluded. Recreate the checked-in fixture with `python -m scripts.generate_preview_csv` from the repository root using the local virtual environment. A smaller smoke fixture is available at [`small_valid.csv`](tests/fixtures/synthetic/small_valid.csv). The normal import UI supports synthetic CSV files up to 16 MiB and 10,000 logical records. [Manual acceptance guide](docs/07_release/Manual-UAT-Guide.md).
+
+## Testing
+
+Start the dedicated PostgreSQL cluster before running integration tests. Pytest reads `REIP_TEST_DATABASE_URL` from the local configuration. For Playwright, start a separate loopback session on the application ports with the API process configured to use the test connection from `REIP_TEST_DATABASE_URL` as its `REIP_DATABASE_URL`. Set `REIP_DATA_DIR` to a dedicated directory such as `data/e2e`, then run migrations and start the API in that terminal. Start Vite separately. [Testing strategy](docs/06_testing/Testing-Strategy.md).
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m ruff check backend tests scripts
+.\.venv\Scripts\python.exe -m ruff format --check backend tests scripts
+npm.cmd --prefix .\frontend run typecheck
+npm.cmd --prefix .\frontend run format:check
+npm.cmd --prefix .\frontend run build
+npm.cmd --prefix .\frontend run test:e2e
+```
+
+[Recorded test results](docs/06_testing/Test-Execution-Report.md) · [Manual UAT](docs/07_release/Manual-UAT-Guide.md)
+
+## Performance benchmarks
+
+The 10,000-row synthetic application baseline measured 1.412 seconds between import submission and the observed committed state. A separate engineering run of the streaming historical adapter on one million synthetic records took 369.730 seconds from input open to commit, with 999,998 accepted, one quarantined, and one excluded duplicate. These are measurements from specific local runs. The one-million-row path is separate from the ordinary import screen. [Application baseline](docs/06_testing/Performance-Baseline.md), [large-dataset benchmark](docs/06_testing/Large-Dataset-Benchmark-Report.md), [AI performance](docs/05_ai_ml/Performance-Comparison.md).
+
+## Security, data governance, and limitations
+
+The preview is designed for local operation over loopback. It uses synthetic inputs, preserves source and mapping information, and carries explicit data permissions. Local credentials, model weights, databases, historical sources, user uploads and backups are excluded from the publication package. Market charts reflect the selected test dataset. [Data governance](docs/04_data_governance/Security-and-Data-Governance.md), [historical source status](docs/04_data_governance/Historical-Dataset-Integration-Report.md), [publication audit](docs/04_data_governance/Public-Publication-Audit.md), [open issues](docs/00_project_management/Open-Issues-Register.md).
+
+## Third-party dependencies and license status
+
+Python and JavaScript package versions are recorded in [`backend/requirements.lock`](backend/requirements.lock) and [`frontend/package-lock.json`](frontend/package-lock.json). Core packages include FastAPI, Pydantic, DuckDB, Polars, React and Vite under MIT, ECharts, TypeScript and Playwright under Apache 2.0, and Psycopg under LGPL 3.0 only. The package distributions carry their own license notices. The experimental model and runtime sources and applicable licenses are identified in the [model manifest](docs/05_ai_ml/Model-Manifest.md). A public source license for REIP is pending Product Owner approval.
+
+[Proposed release notes](docs/07_release/Proposed-Release-Notes.md) · [Project decisions](docs/00_project_management/Decision-Log.md) · [Requirements traceability](docs/02_requirements/RTM.md)

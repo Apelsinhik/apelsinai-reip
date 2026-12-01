@@ -1,0 +1,5 @@
+price,area,rooms,latitude,longitude,description,category,fixture_origin
+5000000,41,1,95,182,Синтетические неверные координаты,unknown,synthetic
+-1000,wrong,2,59.95,30.21,Синтетическая отрицательная цена и некорректная площадь,apartment,synthetic
+7800000,57,2,59.95,30.21,Синтетическая запись с лишним полем,apartment,synthetic,unexpected
+9300000,66,3

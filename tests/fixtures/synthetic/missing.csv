@@ -1,0 +1,4 @@
+price,area,rooms,description,fixture_origin
+5300000,42,,Синтетическая запись без комнатности,synthetic
+,53,2,Синтетическая запись без цены,synthetic
+7200000,,2,Синтетическая запись без площади,synthetic

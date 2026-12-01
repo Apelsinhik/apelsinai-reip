@@ -1,0 +1,9 @@
+# Python 3.12. Install exact resolved dependencies from requirements.lock.
+fastapi>=0.115,<1
+pydantic>=2.11,<3
+python-dotenv>=1,<2
+python-multipart>=0.0.26,<1
+uvicorn>=0.34,<1
+psycopg[binary]>=3.2,<4
+duckdb>=1.2,<2
+polars>=1.25,<2

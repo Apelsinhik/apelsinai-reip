@@ -1,0 +1,214 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { Icon, type IconName } from "./icons";
+import { ApiError, number } from "./research";
+
+type DataState<T> =
+  | { phase: "loading" }
+  | { phase: "ready"; data: T }
+  | { phase: "error"; error: unknown };
+
+export function useApi<T>(
+  key: string,
+  load: (signal: AbortSignal) => Promise<T>,
+) {
+  const [attempt, retry] = useState(0);
+  const [result, setResult] = useState<{
+    key: string;
+    attempt: number;
+    state: DataState<T>;
+  }>();
+
+  useEffect(() => {
+    const abort = new AbortController();
+    void load(abort.signal).then(
+      (data) => {
+        if (!abort.signal.aborted) {
+          setResult({ key, attempt, state: { phase: "ready", data } });
+        }
+      },
+      (error: unknown) => {
+        if (!abort.signal.aborted) {
+          setResult({ key, attempt, state: { phase: "error", error } });
+        }
+      },
+    );
+    return () => abort.abort();
+  }, [key, attempt, load]);
+
+  const state: DataState<T> =
+    result?.key === key && result.attempt === attempt
+      ? result.state
+      : { phase: "loading" };
+  return { state, retry: () => retry((value) => value + 1) };
+}
+
+const errorMessages: Record<string, string> = {
+  ambiguous_delimiter:
+    "Разделитель CSV неоднозначен. Проверьте, что для всех записей используется один разделитель.",
+  connection_error:
+    "Запрос не завершился. Проверьте, запущен ли локальный API.",
+  empty_header: "В CSV отсутствуют заголовки столбцов.",
+  invalid_columns: "Проверьте, что все заголовки CSV заполнены и различаются.",
+  invalid_csv:
+    "CSV не удалось прочитать. Проверьте разделитель и кавычки в значениях.",
+  invalid_response: "Локальный API вернул ответ в неизвестном формате.",
+  synthetic_required: "Подтвердите синтетическое происхождение CSV.",
+  undetected_delimiter: "Не удалось определить разделитель CSV.",
+  unsupported_encoding:
+    "Не удалось прочитать кодировку CSV. Сохраните файл в UTF-8 и повторите загрузку.",
+};
+
+export function ErrorNotice({
+  error,
+  retry,
+}: {
+  error: unknown;
+  retry?: () => void;
+}) {
+  const status = error instanceof ApiError ? error.status : undefined;
+  const code = error instanceof ApiError ? error.code : undefined;
+  const description =
+    (code && errorMessages[code]) ||
+    (status === 413 &&
+      "Файл превышает лимит загрузки. Выберите меньший файл.") ||
+    ((status === 400 || status === 422) &&
+      "Проверьте структуру CSV, обязательные поля и сопоставление столбцов.") ||
+    (status === 404 && "Запрошенная версия или запись недоступна.") ||
+    (status === 409 &&
+      "Состояние изменилось. Проверьте статус перед повторным действием.") ||
+    (status === 503 && "Локальный сервис временно недоступен.") ||
+    "Операция завершилась с ошибкой.";
+  return (
+    <div className="notice notice--error" role="alert">
+      <Icon name="info" size={19} />
+      <div>
+        <strong>{description}</strong>
+        {error instanceof ApiError && (
+          <p>
+            {[
+              error.status && `HTTP ${error.status}`,
+              error.code,
+              error.requestId,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        )}
+      </div>
+      {retry && (
+        <button
+          className="button button--secondary"
+          type="button"
+          onClick={retry}
+        >
+          Повторить запрос
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function DataView<T>({
+  result,
+  children,
+}: {
+  result: ReturnType<typeof useApi<T>>;
+  children: (data: T) => ReactNode;
+}) {
+  if (result.state.phase === "loading") {
+    return (
+      <p className="notice" role="status">
+        Загружаем данные…
+      </p>
+    );
+  }
+  if (result.state.phase === "error") {
+    return <ErrorNotice error={result.state.error} retry={result.retry} />;
+  }
+  return children(result.state.data);
+}
+
+export function Panel({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="card data-panel">
+      <div className="section-heading">
+        <h2>{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function Metrics({
+  items,
+}: {
+  items: { label: string; value: number | string; icon?: IconName }[];
+}) {
+  return (
+    <dl className="metric-grid">
+      {items.map(({ label, value, icon }) => (
+        <div className="card metric" key={label}>
+          <dt>
+            {icon && <Icon name={icon} size={17} />}
+            {label}
+          </dt>
+          <dd>{typeof value === "number" ? number.format(value) : value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function DataTable({
+  title,
+  columns,
+  children,
+}: {
+  title: string;
+  columns: string[];
+  children: ReactNode;
+}) {
+  return (
+    <div className="table-wrap" role="region" aria-label={title} tabIndex={0}>
+      <table>
+        <caption className="sr-only">{title}</caption>
+        <thead>
+          <tr>
+            {columns.map((column) => (
+              <th key={column} scope="col">
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+export function InfoList({
+  items,
+}: {
+  items: { label: string; value: ReactNode }[];
+}) {
+  return (
+    <dl className="info-list">
+      {items.map(({ label, value }) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value ?? "—"}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
