@@ -30,6 +30,8 @@ GIS_TABLES = (
     "gis_listing",
     "gis_layer",
     "gis_feature",
+    "gis_cadastral_review",
+    "gis_cadastral_relationship",
 )
 _TABLES = (
     "data_source",

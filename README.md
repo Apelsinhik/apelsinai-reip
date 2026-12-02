@@ -171,3 +171,7 @@ The local workspace supports apartments, residential houses and land parcels fro
 ## GIS Studio · PHASE 07.0–07.1
 
 The local Research Edition maps apartments, houses and land parcels from an admitted dataset. An isolated PostgreSQL 16 and PostGIS profile serves viewport-limited GeoJSON to MapLibre. Listing coordinates and imported synthetic contours retain separate provenance and verification statuses. The local map loads its own style and assets. [Installation and recovery](docs/07_release/PostGIS-Installation-and-Migration-Guide.md) · [GIS user guide](docs/07_release/GIS-User-Guide.md) · [Measurements and screenshots](docs/07_release/Interactive-Property-Map-Report.md).
+
+### GIS layers, cadastral review and Heatmap Studio
+
+GIS Studio manages local GeoJSON layers, explainable cadastral candidates and operator review history, and PostGIS density and price maps. The demonstration uses authored synthetic geometries. [GIS analysis user guide](docs/07_release/GIS-Analysis-User-Guide.md) · [Aggregation method](docs/07_release/Spatial-Aggregation-Methodology.md) · [Performance](docs/07_release/GIS-Performance-Report.md).

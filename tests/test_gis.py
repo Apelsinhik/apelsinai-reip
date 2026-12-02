@@ -1,6 +1,7 @@
 """T-07-001…004: geometry admission, real PostGIS, spatial API and revocation."""
 
 import csv
+import io
 import json
 import os
 from copy import deepcopy
@@ -87,7 +88,7 @@ def spatial(tmp_path):
         yield client
 
 
-def read_version(client, admission=None):
+def read_version(client, admission=None, *, content=None, accepted=6):
     file = FIXTURES / "phase07_map.csv"
     with file.open(encoding="utf-8") as source:
         header, *rows = csv.reader(source, delimiter=";")
@@ -100,7 +101,11 @@ def read_version(client, admission=None):
             API + "/uploads/preview",
             data=form,
             files={
-                "file": (f"gis-synthetic-{uuid4()}.csv", file.read_bytes(), "text/csv")
+                "file": (
+                    f"gis-synthetic-{uuid4()}.csv",
+                    (file.read_bytes() if content is None else content),
+                    "text/csv",
+                )
             },
         )
         .raise_for_status()
@@ -117,7 +122,7 @@ def read_version(client, admission=None):
     while monotonic() < deadline:
         state = client.get(API + "/imports/" + job["job_id"]).raise_for_status().json()
         if state["status"] == "committed":
-            assert state["accepted"] == 6
+            assert state["accepted"] == accepted
             return job["dataset_version_id"]
         if state["status"] == "failed":
             pytest.fail(state["error_code"])
@@ -272,3 +277,284 @@ def test_revoked_dataset_and_layer_admission(spatial):
     )
     assert spatial.get(prefix + "/features").status_code == 403
     assert spatial.get(prefix + "/layers").status_code == 403
+
+
+def test_layer_catalogue_new_geometry_types_and_revocation(spatial):
+    version = read_version(spatial)
+    path = f"{GIS}/datasets/{version}/layers"
+    document = json.loads(
+        (FIXTURES / "phase074_base.geojson").read_text(encoding="utf-8")
+    )
+    body = {**layer_body(document), "category": "base"}
+    created = spatial.post(path, json=body).raise_for_status().json()
+    layer = spatial.get(path).raise_for_status().json()["items"][0]
+    assert (
+        layer["permission_status"],
+        layer["category"],
+        layer["crs"],
+        layer["object_count"],
+    ) == ("admitted", "base", "EPSG:4326", 4)
+    assert sorted(layer["geometry_types"]) == [
+        "LineString",
+        "MultiLineString",
+        "MultiPoint",
+        "Polygon",
+    ]
+    assert layer["bounds"][0] < layer["bounds"][2] and len(layer["source_sha256"]) == 64
+    endpoint = path + "/" + created["id"]
+    lines = (
+        spatial.get(endpoint + "/features", params={"geometry_type": "LineString"})
+        .raise_for_status()
+        .json()
+    )
+    assert (
+        len(lines["features"]) == 1
+        and lines["features"][0]["properties"]["geometry_area_m2"] is None
+    )
+    broken = deepcopy(body)
+    broken["document"]["features"][1]["geometry"]["coordinates"] = [[30, 59], [30, 59]]
+    assert spatial.post(path, json=broken).json()["code"] == "invalid_line"
+    spatial.post(endpoint + "/revoke").raise_for_status()
+    assert spatial.get(endpoint + "/features").status_code == 404
+    assert spatial.get(path).json()["items"][0]["permission_status"] == "revoked"
+    assert spatial.post(path, json=body).status_code == 409
+
+
+def test_cadastral_competing_candidates_review_and_building_land(spatial):
+    version = read_version(spatial)
+    endpoint = f"{GIS}/datasets/{version}"
+    document = json.loads(
+        (FIXTURES / "phase074_cadastral.geojson").read_text(encoding="utf-8")
+    )
+    data = {
+        **layer_body(document),
+        "category": "cadastral",
+        "observed_on": "2026-12-02",
+    }
+    dup = deepcopy(data)
+    dup["document"]["features"][2]["properties"]["cadastral"]["number"] = (
+        "00:99:0123456:11"
+    )
+    assert spatial.post(endpoint + "/layers", json=dup).status_code == 422
+    layer = (
+        spatial.post(endpoint + "/layers", json=data).raise_for_status().json()["id"]
+    )
+    path = endpoint + "/cadastral/2"
+    result = spatial.get(path).raise_for_status().json()
+    assert result["candidate_count"] == 3 and result["reviews"] == []
+    assert result["candidates"][0]["signals"]["address_match"]
+    assert result["candidates"][0]["signals"]["point_covered"]
+    assert result["candidates"][0]["signals"]["type_match"]
+    assert result["candidates"][0]["signals"]["boundary_distance_m"] > 0
+    land = spatial.get(endpoint + "/cadastral/3").raise_for_status().json()
+    assert land["candidates"][0]["signals"]["number_match"]
+    assert "00:99:0123456:8" in {
+        item["cadastral_number"] for item in land["references"]
+    }
+    evidence = {
+        "checked_on": "2026-12-02",
+        "source_reference": "Учебный источник",
+        "evidence": "Доказательство из учебного файла",
+    }
+    target = {**evidence, "layer_id": layer, "ordinal": 1}
+    assert (
+        spatial.post(
+            path + "/reviews", json={**target, "status": "operator_confirmed"}
+        ).status_code
+        == 409
+    )
+    spatial.post(
+        path + "/reviews", json={**target, "status": "externally_checked"}
+    ).raise_for_status()
+    spatial.post(
+        path + "/reviews", json={**target, "status": "operator_confirmed"}
+    ).raise_for_status()
+    spatial.post(
+        path + "/reviews", json={**target, "ordinal": 3, "status": "conflict"}
+    ).raise_for_status()
+    spatial.post(
+        path + "/reviews", json={**target, "ordinal": 2, "status": "rejected"}
+    ).raise_for_status()
+    link = {
+        **evidence,
+        "building_layer_id": layer,
+        "building_ordinal": 1,
+        "parcel_layer_id": layer,
+        "parcel_ordinal": 2,
+        "status": "operator_confirmed",
+    }
+    spatial.post(path + "/relationships", json=link).raise_for_status()
+    assert (
+        spatial.post(
+            path + "/relationships", json={**link, "parcel_ordinal": 1}
+        ).status_code
+        == 409
+    )
+    decided = spatial.get(path).raise_for_status().json()
+    assert decided["relationships"][0]["parcel_number"] == "00:99:0123456:8"
+    assert {item["status"] for item in decided["reviews"]} == {
+        "externally_checked",
+        "operator_confirmed",
+        "conflict",
+        "rejected",
+    }
+    spatial.post(endpoint + "/layers/" + layer + "/revoke").raise_for_status()
+    revoked = spatial.get(path).raise_for_status().json()
+    assert not revoked["candidates"] and all(
+        item["source_revoked"] for item in revoked["reviews"]
+    )
+
+
+def test_full_heatmap_typed_price_threshold_and_grid_boundary(spatial):
+    output = io.StringIO()
+    writer = csv.writer(output, lineterminator="\n")
+    writer.writerow(
+        [
+            "source_listing_id",
+            "price",
+            "area",
+            "property_type",
+            "currency",
+            "latitude",
+            "longitude",
+            "observed_at",
+        ]
+    )
+    # EPSG:6933 has its exact x=0 boundary at lon=0. Small +/- values exercise
+    # the negative and non-negative half-open cells with the same y coordinate.
+    for i in range(501):
+        writer.writerow(
+            [
+                f"SYN-{i}",
+                1000000 + i * 1000,
+                50,
+                "apartment",
+                "RUB",
+                0.0001,
+                0,
+                "2026-12-01",
+            ]
+        )
+    writer.writerow(
+        ["SYN-West", 2000000, 100, "apartment", "RUB", 0.0001, "-0.00001", "2026-12-01"]
+    )
+    version = read_version(spatial, content=output.getvalue().encode(), accepted=502)
+    prefix = f"{GIS}/datasets/{version}"
+    assert (
+        spatial.get(prefix + "/features").raise_for_status().json()["displayed"] == 500
+    )
+    heat = (
+        spatial.get(
+            prefix + "/heatmap",
+            params={
+                "mode": "price",
+                "metric": "apartment_m2",
+                "property_type": "apartment",
+                "currency": "RUB",
+                "cell_m": 100,
+                "min_sample": 5,
+                "from_date": "2026-12-01",
+                "to_date": "2026-12-01",
+            },
+        )
+        .raise_for_status()
+        .json()
+    )
+    assert heat["summary"]["mapped"] == 502
+    west, east = sorted(
+        (x["properties"] for x in heat["features"]), key=lambda item: item["x"]
+    )
+    assert (west["x"], west["observations"], west["median"], west["sample_status"]) == (
+        -1,
+        1,
+        None,
+        "insufficient",
+    )
+    assert (
+        east["x"],
+        east["observations"],
+        east["median"],
+        east["mean"],
+        east["area_m2"],
+    ) == (0, 501, 25000, 25000, 10000)
+    assert (east["q1"], east["q3"], east["minimum"], east["maximum"]) == (
+        22500,
+        27500,
+        20000,
+        30000,
+    )
+    density = (
+        spatial.get(prefix + "/heatmap", params={"cell_m": 100})
+        .raise_for_status()
+        .json()
+    )
+    assert sum(row["properties"]["observations"] for row in density["features"]) == 502
+    assert all(row["properties"]["median"] is None for row in density["features"])
+    assert (
+        spatial.get(
+            prefix + "/heatmap", params={"mode": "price", "currency": "RUB"}
+        ).status_code
+        == 422
+    )
+    assert (
+        spatial.get(
+            prefix + "/heatmap",
+            params={
+                "mode": "price",
+                "metric": "land_sotka",
+                "currency": "RUB",
+                "property_type": "apartment",
+            },
+        ).status_code
+        == 422
+    )
+    more = (
+        spatial.get(
+            prefix + "/heatmap", params={"cell_m": 100, "cell_x": 0, "cell_y": 0}
+        )
+        .raise_for_status()
+        .json()
+    )
+    assert (
+        more["total"] == 501
+        and len(more["items"]) == 100
+        and more["next_after_row"] == 100
+    )
+    assert (
+        spatial.get(prefix + "/heatmap", params={"from_date": "2026-12-03"})
+        .raise_for_status()
+        .json()["summary"]["mapped"]
+        == 0
+    )
+
+
+def test_house_and_parcel_price_denominators(spatial):
+    records = (
+        b"source_listing_id,price,house_area,land_area,land_area_unit,property_type,currency,latitude,longitude\n"
+        b"H1,9000000,90,6,sotka,residential_house,RUB,59.2,30.2\n"
+        b"H2,12000000,100,6,sotka,residential_house,RUB,59.2,30.2\n"
+        b"L1,1800000,,6,sotka,land_parcel,RUB,59.2,30.2\n"
+        b"L2,3200000,,8,sotka,land_parcel,RUB,59.2,30.2\n"
+    )
+    version = read_version(spatial, content=records, accepted=4)
+    path = f"{GIS}/datasets/{version}/heatmap"
+    for segment, metric, expected in (
+        ("residential_house", "building_m2", 110_000),
+        ("land_parcel", "land_sotka", 350_000),
+    ):
+        params = {
+            "mode": "price",
+            "currency": "RUB",
+            "property_type": segment,
+            "metric": metric,
+            "min_sample": 2,
+        }
+        data = spatial.get(path, params=params).raise_for_status().json()
+        assert data["summary"]["mapped"] == 2
+        assert data["features"][0]["properties"]["median"] == expected
+        hidden = (
+            spatial.get(path, params={**params, "min_sample": 5})
+            .raise_for_status()
+            .json()
+        )
+        assert hidden["features"][0]["properties"]["median"] is None

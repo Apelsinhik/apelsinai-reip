@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -18,6 +19,8 @@ import type { FeatureCollection, Geometry } from "geojson";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { RecordAI } from "./AIEnrichment";
+import CadastralStudio from "./CadastralStudio";
+import HeatmapStudio from "./HeatmapStudio";
 import { DataView, ErrorNotice, InfoList, Panel, useApi } from "./data-ui";
 import { PropertyFilter, valueLabel } from "./property-ui";
 import {
@@ -47,6 +50,8 @@ type Props = {
   spatial_status: string;
   geometry_version: number;
   geometry_area_m2?: number | null;
+  metric_color?: string;
+  cell_id?: string;
 };
 type Collection = FeatureCollection<Geometry, Props>;
 type Reply = Collection & {
@@ -58,7 +63,41 @@ type Reply = Collection & {
   regions: string[];
   accuracies: string[];
 };
-type Layer = { id: string; name: string; version: number };
+type Bounds = [number, number, number, number];
+type Layer = {
+  id: string;
+  name: string;
+  version: number;
+  category: string;
+  permission_status: "admitted" | "revoked";
+  verification_status: string;
+  source_reference: string;
+  source_sha256: string;
+  accuracy: string;
+  observed_on: string | null;
+  crs: string;
+  license_note: string;
+  synthetic: boolean;
+  bounds: Bounds | null;
+  geometry_types: string[];
+  object_count: number;
+};
+type VisibleLayer = { id: string; opacity: number; shapes: Collection };
+const noOverlays: VisibleLayer[] = [];
+const layerCategories = {
+  base: "Картографическая основа",
+  administrative: "Административные границы",
+  parcels: "Земельные участки",
+  buildings: "Здания",
+  roads: "Дорожная сеть",
+  transport: "Транспорт",
+  social: "Социальная инфраструктура",
+  water: "Водоёмы",
+  forest: "Лесные массивы",
+  restrictions: "Зоны ограничений",
+  analytical: "Аналитический слой",
+  cadastral: "Кадастровый слой",
+};
 const empty: Collection = { type: "FeatureCollection", features: [] };
 const colors = {
   apartment: "#2671a2",
@@ -90,19 +129,16 @@ function viewport(map: LibreMap) {
 
 function fit(map: LibreMap, data: Collection) {
   const bounds = new LngLatBounds();
-  for (const { geometry } of data.features) {
-    if (geometry.type === "Point")
-      bounds.extend([geometry.coordinates[0]!, geometry.coordinates[1]!]);
-    if (geometry.type === "Polygon" || geometry.type === "MultiPolygon") {
-      const polygons =
-        geometry.type === "Polygon"
-          ? [geometry.coordinates]
-          : geometry.coordinates;
-      for (const polygon of polygons)
-        for (const ring of polygon)
-          for (const point of ring) bounds.extend([point[0]!, point[1]!]);
-    }
+  function extend(coordinates: unknown[]) {
+    if (
+      typeof coordinates[0] === "number" &&
+      typeof coordinates[1] === "number"
+    )
+      bounds.extend([coordinates[0], coordinates[1]]);
+    else for (const part of coordinates) if (Array.isArray(part)) extend(part);
   }
+  for (const { geometry } of data.features)
+    if ("coordinates" in geometry) extend(geometry.coordinates);
   if (!bounds.isEmpty())
     map.fitBounds(bounds, { padding: 52, maxZoom: 14, duration: 0 });
 }
@@ -112,9 +148,11 @@ function MapCanvas({
   overlay,
   onArea,
   onSelect,
+  fitLayer,
 }: {
   points: Collection;
-  overlay: Collection;
+  overlay: VisibleLayer[];
+  fitLayer?: { bounds: Bounds };
   onArea: (bbox: string) => void;
   onSelect: (props: Props) => void;
 }) {
@@ -123,6 +161,7 @@ function MapCanvas({
   const markers = useRef(new Map<number, Marker>());
   const popup = useRef<Popup | null>(null);
   const initialFit = useRef(false);
+  const activeOverlays = useRef<string[]>([]);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -216,37 +255,6 @@ function MapCanvas({
         clusterRadius: 42,
         clusterMaxZoom: 15,
       });
-      map.addSource("layers", { type: "geojson", data: empty });
-      map.addLayer({
-        id: "shapes",
-        type: "fill",
-        source: "layers",
-        filter: ["!=", ["geometry-type"], "Point"],
-        paint: { "fill-color": "#60827a", "fill-opacity": 0.22 },
-      });
-      map.addLayer({
-        id: "shape-lines",
-        type: "line",
-        source: "layers",
-        filter: ["!=", ["geometry-type"], "Point"],
-        paint: {
-          "line-color": "#4d675d",
-          "line-width": 2,
-          "line-dasharray": [2, 2],
-        },
-      });
-      map.addLayer({
-        id: "layer-points",
-        type: "circle",
-        source: "layers",
-        filter: ["==", ["geometry-type"], "Point"],
-        paint: {
-          "circle-radius": 5,
-          "circle-color": "#755a8f",
-          "circle-stroke-color": "#fff",
-          "circle-stroke-width": 2,
-        },
-      });
       map.addLayer({
         id: "clusters",
         type: "circle",
@@ -280,21 +288,32 @@ function MapCanvas({
           "circle-stroke-width": 2,
         },
       });
-      map.on("mouseenter", ["observations", "layer-points", "shapes"], () =>
-        pointer(true),
-      );
-      map.on("mouseleave", ["observations", "layer-points", "shapes"], () =>
-        pointer(false),
+      const interactiveLayers = () => [
+        "observations",
+        ...activeOverlays.current.flatMap((id) => [
+          id + "-fill",
+          id + "-line",
+          id + "-point",
+        ]),
+      ];
+      map.on("mousemove", (event) =>
+        pointer(
+          map.queryRenderedFeatures(event.point, {
+            layers: interactiveLayers(),
+          }).length > 0,
+        ),
       );
       map.on("click", (event) => {
         const [feature] = map.queryRenderedFeatures(event.point, {
-          layers: ["observations", "layer-points", "shapes"],
+          layers: interactiveLayers(),
         });
         if (!feature?.properties) return;
         const props = feature.properties as Props;
         onSelect(props);
         const wrapper = document.createElement("div");
-        wrapper.textContent = `${title(props)} · ${offerPrice(props.price, props.currency)}`;
+        wrapper.textContent = props.cell_id
+          ? title(props)
+          : title(props) + " · " + offerPrice(props.price, props.currency);
         popup.current?.remove();
         popup.current = new Popup({ offset: 12, closeButton: true })
           .setLngLat(event.lngLat)
@@ -324,12 +343,99 @@ function MapCanvas({
     for (const marker of markers.current.values()) marker.remove();
     markers.current.clear();
     void map.getSource<GeoJSONSource>("offers")?.setData(points);
-    void map.getSource<GeoJSONSource>("layers")?.setData(overlay);
     if (!initialFit.current && points.features.length) {
       initialFit.current = true;
       fit(map, points);
     }
-  }, [ready, points, overlay]);
+  }, [ready, points]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    const next = overlay.map((layer) => "local-" + layer.id);
+    for (const id of activeOverlays.current) {
+      if (next.includes(id)) continue;
+      for (const suffix of ["fill", "line", "point"])
+        map.removeLayer(id + "-" + suffix);
+      map.removeSource(id);
+      popup.current?.remove();
+    }
+    for (const layer of overlay) {
+      const id = "local-" + layer.id;
+      const existing = map.getSource<GeoJSONSource>(id);
+      if (existing) void existing.setData(layer.shapes);
+      else {
+        map.addSource(id, { type: "geojson", data: layer.shapes });
+        map.addLayer(
+          {
+            id: id + "-fill",
+            type: "fill",
+            source: id,
+            filter: ["==", ["geometry-type"], "Polygon"],
+            paint: {
+              "fill-color": ["coalesce", ["get", "metric_color"], "#60827a"],
+              "fill-opacity": 0.45,
+            },
+          },
+          "clusters",
+        );
+        map.addLayer(
+          {
+            id: id + "-line",
+            type: "line",
+            source: id,
+            filter: [
+              "in",
+              ["geometry-type"],
+              ["literal", ["Polygon", "LineString"]],
+            ],
+            paint: { "line-color": "#4d675d", "line-width": 2 },
+          },
+          "clusters",
+        );
+        map.addLayer(
+          {
+            id: id + "-point",
+            type: "circle",
+            source: id,
+            filter: ["==", ["geometry-type"], "Point"],
+            paint: {
+              "circle-radius": 5,
+              "circle-color": "#755a8f",
+              "circle-stroke-color": "#fff",
+              "circle-stroke-width": 2,
+            },
+          },
+          "clusters",
+        );
+      }
+      const alpha = layer.opacity;
+      map.setPaintProperty(id + "-fill", "fill-opacity", alpha * 0.6);
+      map.setPaintProperty(id + "-line", "line-opacity", alpha);
+      map.setPaintProperty(id + "-point", "circle-opacity", alpha);
+      map.setPaintProperty(id + "-point", "circle-stroke-opacity", alpha);
+      for (const suffix of ["fill", "line", "point"])
+        map.moveLayer(id + "-" + suffix, "clusters");
+    }
+    activeOverlays.current = next;
+    if (!initialFit.current && overlay[0]?.shapes.features.length) {
+      initialFit.current = true;
+      fit(map, overlay[0].shapes);
+    }
+  }, [ready, overlay]);
+
+  useEffect(() => {
+    if (ready && fitLayer) {
+      const [west, south, east, north] = fitLayer.bounds;
+      mapRef.current?.fitBounds(
+        [
+          [west, south],
+          [east, north],
+        ],
+        { padding: 52, maxZoom: 15, duration: 0 },
+      );
+    }
+  }, [fitLayer, ready]);
 
   return (
     <>
@@ -338,13 +444,18 @@ function MapCanvas({
           type="button"
           className="button button--secondary"
           disabled={
-            !ready || !(points.features.length + overlay.features.length)
+            !ready ||
+            (!points.features.length &&
+              !overlay.some((layer) => layer.shapes.features.length))
           }
           onClick={() => {
             if (mapRef.current)
               fit(mapRef.current, {
                 type: "FeatureCollection",
-                features: [...points.features, ...overlay.features],
+                features: [
+                  ...points.features,
+                  ...overlay.flatMap((layer) => layer.shapes.features),
+                ],
               });
           }}
         >
@@ -475,8 +586,10 @@ function SpatialCard({
 function LayerImport({
   endpoint,
   onImported,
+  synthetic,
 }: {
   endpoint: string;
+  synthetic: boolean;
   onImported: () => void;
 }) {
   const [error, setError] = useState<unknown>();
@@ -505,7 +618,8 @@ function LayerImport({
             accuracy: fields.get("accuracy"),
             license_note: fields.get("license"),
             observed_on: fields.get("observed") || null,
-            synthetic: true,
+            category: fields.get("category"),
+            synthetic,
             allow_local: fields.has("allow"),
           }),
         },
@@ -520,7 +634,11 @@ function LayerImport({
   }
   return (
     <details className="expand">
-      <summary>Импортировать синтетический GeoJSON</summary>
+      <summary>
+        {synthetic
+          ? "Импортировать синтетический GeoJSON"
+          : "Импортировать допущенный локальный GeoJSON"}
+      </summary>
       <form
         className="data-stack gis-layer-form"
         onSubmit={(e) => void submit(e)}
@@ -557,13 +675,25 @@ function LayerImport({
             />
           </label>
           <label className="field">
+            Категория слоя
+            <select name="category" defaultValue="analytical">
+              {Object.entries(layerCategories).map(([key, label]) => (
+                <option value={key} key={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
             Дата наблюдения слоя
-            <input name="observed" type="date" />
+            <input name="observed" type="date" required={!synthetic} />
           </label>
         </div>
         <label className="checkbox-field">
           <input name="allow" type="checkbox" required />
-          Подтверждаю синтетическое происхождение и локальное использование
+          {synthetic
+            ? "Подтверждаю синтетическое происхождение и локальное использование"
+            : "Подтверждаю документированный допуск к локальному использованию"}
         </label>
         <div>
           <button
@@ -596,6 +726,65 @@ const numericFilters = [
   ["max_land_area", "Площадь участка до, м²"],
 ] as const;
 
+function HeatmapMap({
+  data,
+  opacity,
+  onSelect,
+  onArea,
+}: {
+  data: FeatureCollection<
+    Geometry,
+    { cell_id: string; label: string; metric_color: string }
+  >;
+  opacity: number;
+  onSelect: (id: string) => void;
+  onArea: (bbox: string) => void;
+}) {
+  const select = useCallback(
+    (props: Props) => {
+      if (props.cell_id) onSelect(props.cell_id);
+    },
+    [onSelect],
+  );
+  const layers = useMemo(
+    () => [
+      {
+        id: "heatmap",
+        opacity,
+        shapes: {
+          type: "FeatureCollection" as const,
+          features: data.features.map((entry) => ({
+            ...entry,
+            properties: {
+              ...entry.properties,
+              source_row: null,
+              property_type: null,
+              price: null,
+              currency: null,
+              area_m2: null,
+              address: null,
+              observed_at: null,
+              source_reference: "",
+              accuracy: "",
+              spatial_status: "",
+              geometry_version: 1,
+            },
+          })),
+        },
+      },
+    ],
+    [data, opacity],
+  );
+  return (
+    <MapCanvas
+      points={empty}
+      overlay={layers}
+      onArea={onArea}
+      onSelect={select}
+    />
+  );
+}
+
 export default function GisStudio({
   version,
   synthetic,
@@ -604,11 +793,16 @@ export default function GisStudio({
   synthetic: boolean;
 }) {
   const endpoint = `/gis/v1/datasets/${encodeURIComponent(version)}`;
+  const [heatMode, setHeatMode] = useState(false);
+  const [heatBounds, setHeatBounds] = useState(defaultBBox);
   const [draftType, setDraftType] = useState<PropertyType | "">("");
   const [filters, setFilters] = useState("");
   const [bbox, setBBox] = useState(defaultBBox);
   const [selection, setSelection] = useState<Props>();
   const [layerIds, setLayerIds] = useState<string[]>([]);
+  const [opacity, setOpacity] = useState<Record<string, number>>({});
+  const [fitLayer, setFitLayer] = useState<{ bounds: Bounds }>();
+  const [layerError, setLayerError] = useState<unknown>();
   const updateArea = useCallback((value: string) => setBBox(value), []);
   const choose = useCallback((value: Props) => setSelection(value), []);
   const parameters = new URLSearchParams(filters);
@@ -630,24 +824,72 @@ export default function GisStudio({
     [endpoint],
   );
   const layers = useApi(version, list);
+  const catalogue =
+    layers.state.phase === "ready" ? layers.state.data.items : undefined;
+  const allowed = layerIds.filter((id) =>
+    catalogue?.some(
+      (layer) => layer.id === id && layer.permission_status === "admitted",
+    ),
+  );
+  const overlayIds = allowed.join(",");
   const loadLayers = useCallback(
     async (signal: AbortSignal) => {
+      const ids = overlayIds ? overlayIds.split(",") : [];
       const documents = await Promise.all(
-        layerIds.map((id) =>
-          request<Collection>(`${endpoint}/layers/${id}/features?${query}`, {
-            signal,
-          }),
+        ids.map((id) =>
+          request<Collection>(
+            endpoint + "/layers/" + id + "/features?" + query,
+            { signal },
+          ),
         ),
       );
-      return {
-        type: "FeatureCollection" as const,
-        features: documents.flatMap((item) => item.features),
-      };
+      return documents.map((shapes, index) => ({ id: ids[index]!, shapes }));
     },
-    [endpoint, layerIds, query],
+    [endpoint, overlayIds, query],
   );
-  const overlays = useApi(`${layerIds.join(",")}:${query}`, loadLayers);
-  const styles = overlays.state.phase === "ready" ? overlays.state.data : empty;
+  const overlays = useApi(overlayIds + ":" + query, loadLayers);
+  const styles =
+    overlays.state.phase === "ready"
+      ? overlays.state.data
+          .filter((layer) => allowed.includes(layer.id))
+          .map((layer) => ({ ...layer, opacity: opacity[layer.id] ?? 0.75 }))
+      : noOverlays;
+
+  function moveLayer(id: string, direction: number) {
+    setLayerIds((current) => {
+      const index = current.indexOf(id);
+      const ordered = [...current];
+      const neighbor = ordered[index + direction];
+      if (!neighbor) return current;
+      ordered[index + direction] = id;
+      ordered[index] = neighbor;
+      return ordered;
+    });
+  }
+
+  async function revokeLayer(layer: Layer) {
+    if (
+      !window.confirm(
+        "Отозвать допуск слоя «" +
+          layer.name +
+          "» версии " +
+          layer.version +
+          "?",
+      )
+    )
+      return;
+    setLayerError(undefined);
+    try {
+      await request(endpoint + "/layers/" + layer.id + "/revoke", {
+        method: "POST",
+      });
+      setLayerIds((current) => current.filter((id) => id !== layer.id));
+      setSelection(undefined);
+      layers.retry();
+    } catch (error) {
+      setLayerError(error);
+    }
+  }
 
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -661,160 +903,344 @@ export default function GisStudio({
   }
   return (
     <div className="data-stack">
-      <Panel title="Фильтры карты">
-        <form className="data-stack" onSubmit={apply}>
-          <div className="mapping-grid">
-            <PropertyFilter value={draftType} onChange={setDraftType} />
-            <label className="field">
-              Качество записи
-              <select name="quality" defaultValue="accepted">
-                <option value="all">Все статусы</option>
-                {Object.entries(dispositionLabels).map(([key, label]) => (
-                  <option key={key} value={key}>
+      <div className="gis-toolbar">
+        <button
+          type="button"
+          className="button button--secondary"
+          aria-pressed={!heatMode}
+          onClick={() => setHeatMode(false)}
+        >
+          Карта и слои
+        </button>
+        <button
+          type="button"
+          className="button button--secondary"
+          aria-pressed={heatMode}
+          onClick={() => setHeatMode(true)}
+        >
+          Heatmap Studio
+        </button>
+      </div>
+      {heatMode ? (
+        <HeatmapStudio
+          endpoint={endpoint}
+          version={version}
+          bbox={heatBounds}
+          renderMap={(data, alpha, select) => (
+            <HeatmapMap
+              data={data}
+              opacity={alpha}
+              onSelect={select}
+              onArea={setHeatBounds}
+            />
+          )}
+        />
+      ) : (
+        <>
+          <Panel title="Фильтры карты">
+            <form className="data-stack" onSubmit={apply}>
+              <div className="mapping-grid">
+                <PropertyFilter value={draftType} onChange={setDraftType} />
+                <label className="field">
+                  Качество записи
+                  <select name="quality" defaultValue="accepted">
+                    <option value="all">Все статусы</option>
+                    {Object.entries(dispositionLabels).map(([key, label]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  Регион
+                  <select name="region">
+                    <option value="">Все регионы</option>
+                    {response?.regions.map((value) => (
+                      <option key={value}>{value}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  Точность
+                  <select name="accuracy">
+                    <option value="">Любая</option>
+                    {response?.accuracies.map((value) => (
+                      <option key={value} value={value}>
+                        {accuracyLabel(value)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  Геометрия
+                  <select name="geometry_type">
+                    <option value="">Все типы</option>
+                    <option value="Point">Точка</option>
+                    <option value="MultiPoint">Мультиточка</option>
+                    <option value="LineString">Линия</option>
+                    <option value="MultiLineString">Мультилиния</option>
+                    <option value="Polygon">Полигон</option>
+                    <option value="MultiPolygon">Мультиполигон</option>
+                  </select>
+                </label>
+                <label className="field">
+                  Валюта
+                  <input name="currency" pattern="[A-Z]{3}" maxLength={3} />
+                </label>
+                {numericFilters.map(([key, label]) => (
+                  <label key={key} className="field">
                     {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              Регион
-              <select name="region">
-                <option value="">Все регионы</option>
-                {response?.regions.map((value) => (
-                  <option key={value}>{value}</option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              Точность
-              <select name="accuracy">
-                <option value="">Любая</option>
-                {response?.accuracies.map((value) => (
-                  <option key={value} value={value}>
-                    {accuracyLabel(value)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              Геометрия
-              <select name="geometry_type">
-                <option value="">Все типы</option>
-                <option value="Point">Точка</option>
-                <option value="Polygon">Полигон</option>
-                <option value="MultiPolygon">Мультиполигон</option>
-              </select>
-            </label>
-            <label className="field">
-              Валюта
-              <input name="currency" pattern="[A-Z]{3}" maxLength={3} />
-            </label>
-            {numericFilters.map(([key, label]) => (
-              <label key={key} className="field">
-                {label}
-                <input name={key} min="0" step="any" type="number" />
-              </label>
-            ))}
-          </div>
-          <div>
-            <button className="button button--primary" type="submit">
-              Применить фильтры
-            </button>
-          </div>
-        </form>
-      </Panel>
-      <Panel title="Карта предложений">
-        {result.state.phase === "error" && (
-          <ErrorNotice error={result.state.error} />
-        )}
-        {overlays.state.phase === "error" && (
-          <ErrorNotice error={overlays.state.error} />
-        )}
-        <p role="status">
-          {response
-            ? `Подходит ${number.format(response.matching)} · в области ${number.format(response.in_view)} · показано ${number.format(response.displayed)} · вне карты по проверке координат ${number.format(response.unmapped)}`
-            : "Проверяем пространственные данные…"}
-        </p>
-        {response && response.in_view > response.displayed && (
-          <p className="notice">
-            Приблизьте область, чтобы увидеть больше объявлений. Лимит выдачи —
-            500.
-          </p>
-        )}
-        {response && (
-          <MapCanvas
-            points={response}
-            overlay={styles}
-            onArea={updateArea}
-            onSelect={choose}
-          />
-        )}
-        <ul className="gis-legend" aria-label="Легенда карты">
-          {Object.entries(propertyLabels).map(([key, label]) => (
-            <li key={key}>
-              <span style={{ background: colors[key as PropertyType] }} />
-              {label}
-            </li>
-          ))}
-          <li>Число в кластере показывает объявления.</li>
-        </ul>
-        {response && (
-          <details className="expand">
-            <summary>Объявления в области карты</summary>
-            <ul className="gis-feature-list">
-              {response.features.slice(0, 12).map((entry) => (
-                <li key={entry.properties.source_row}>
-                  <button
-                    className="text-button"
-                    type="button"
-                    onClick={() => choose(entry.properties)}
-                  >
-                    Объявление {entry.properties.source_row} ·{" "}
-                    {title(entry.properties)}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-      </Panel>
-      {response && selection && (
-        <SpatialCard version={version} selected={selection} />
-      )}
-      <Panel title="Слои версии">
-        <DataView result={layers}>
-          {({ items }) =>
-            items.length ? (
-              <div className="gis-layer-list">
-                {items.map((layer) => (
-                  <label key={layer.id} className="checkbox-field">
-                    <input
-                      type="checkbox"
-                      checked={layerIds.includes(layer.id)}
-                      disabled={
-                        !layerIds.includes(layer.id) && layerIds.length === 3
-                      }
-                      onChange={(e) =>
-                        setLayerIds(
-                          e.currentTarget.checked
-                            ? [...layerIds, layer.id]
-                            : layerIds.filter((id) => id !== layer.id),
-                        )
-                      }
-                    />
-                    {layer.name} · версия {layer.version}
+                    <input name={key} min="0" step="any" type="number" />
                   </label>
                 ))}
               </div>
-            ) : (
-              <p className="notice">В выбранной версии пока нет слоёв.</p>
-            )
-          }
-        </DataView>
-        {synthetic && (
-          <LayerImport endpoint={endpoint} onImported={layers.retry} />
-        )}
-      </Panel>
+              <div>
+                <button className="button button--primary" type="submit">
+                  Применить фильтры
+                </button>
+              </div>
+            </form>
+          </Panel>
+          <Panel title="Карта предложений">
+            {result.state.phase === "error" && (
+              <ErrorNotice error={result.state.error} />
+            )}
+            {overlays.state.phase === "error" && (
+              <ErrorNotice error={overlays.state.error} />
+            )}
+            <p role="status">
+              {response
+                ? `Подходит ${number.format(response.matching)} · в области ${number.format(response.in_view)} · показано ${number.format(response.displayed)} · вне карты по проверке координат ${number.format(response.unmapped)}`
+                : "Проверяем пространственные данные…"}
+            </p>
+            {response && response.in_view > response.displayed && (
+              <p className="notice">
+                Приблизьте область, чтобы увидеть больше объявлений. Лимит
+                выдачи — 500.
+              </p>
+            )}
+            {response && (
+              <MapCanvas
+                points={response}
+                overlay={styles}
+                onArea={updateArea}
+                onSelect={choose}
+                fitLayer={fitLayer}
+              />
+            )}
+            <ul className="gis-legend" aria-label="Легенда карты">
+              {Object.entries(propertyLabels).map(([key, label]) => (
+                <li key={key}>
+                  <span style={{ background: colors[key as PropertyType] }} />
+                  {label}
+                </li>
+              ))}
+              <li>Число в кластере показывает объявления.</li>
+            </ul>
+            {response && (
+              <details className="expand">
+                <summary>Объявления в области карты</summary>
+                <ul className="gis-feature-list">
+                  {response.features.slice(0, 12).map((entry) => (
+                    <li key={entry.properties.source_row}>
+                      <button
+                        className="text-button"
+                        type="button"
+                        onClick={() => choose(entry.properties)}
+                      >
+                        Объявление {entry.properties.source_row} ·{" "}
+                        {title(entry.properties)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </Panel>
+          {response && selection && (
+            <SpatialCard version={version} selected={selection} />
+          )}
+          <CadastralStudio
+            endpoint={endpoint}
+            key={selection?.source_row ?? "manual"}
+            selected={selection?.source_row ?? null}
+            show={(id) => {
+              const layer = catalogue?.find(
+                (item) =>
+                  item.id === id && item.permission_status === "admitted",
+              );
+              if (!layer?.bounds) return;
+              setLayerIds((current) =>
+                current.includes(id) ? current : [...current.slice(-2), id],
+              );
+              setFitLayer({ bounds: layer.bounds });
+              document
+                .querySelector(".gis-map")
+                ?.scrollIntoView({ block: "center" });
+            }}
+          />
+          <Panel title="Слои версии">
+            {layerError !== undefined && <ErrorNotice error={layerError} />}
+            <DataView result={layers}>
+              {({ items }) =>
+                items.length ? (
+                  <div className="gis-layer-list">
+                    {[...items]
+                      .sort(
+                        (a, b) =>
+                          layerIds.indexOf(b.id) - layerIds.indexOf(a.id),
+                      )
+                      .map((layer) => {
+                        const index = layerIds.indexOf(layer.id);
+                        const admitted = layer.permission_status === "admitted";
+                        return (
+                          <div key={layer.id}>
+                            <label className="checkbox-field">
+                              <input
+                                type="checkbox"
+                                checked={admitted && index >= 0}
+                                disabled={
+                                  !admitted ||
+                                  (index < 0 && allowed.length >= 3)
+                                }
+                                onChange={(e) =>
+                                  setLayerIds(
+                                    e.currentTarget.checked
+                                      ? [...allowed, layer.id]
+                                      : allowed.filter((id) => id !== layer.id),
+                                  )
+                                }
+                              />
+                              {layer.name} · версия {layer.version}
+                            </label>
+                            <p>
+                              {
+                                layerCategories[
+                                  layer.category as keyof typeof layerCategories
+                                ]
+                              }{" "}
+                              · {admitted ? "Допущен" : "Допуск отозван"} ·{" "}
+                              {layer.object_count} объектов
+                            </p>
+                            <div className="gis-toolbar">
+                              <button
+                                className="button button--secondary"
+                                type="button"
+                                disabled={!layer.bounds}
+                                onClick={() =>
+                                  layer.bounds &&
+                                  setFitLayer({ bounds: layer.bounds })
+                                }
+                              >
+                                К границам слоя
+                              </button>
+                              {admitted && index >= 0 && (
+                                <>
+                                  <label>
+                                    Прозрачность{" "}
+                                    <input
+                                      type="range"
+                                      min="0"
+                                      max="1"
+                                      step="0.05"
+                                      value={opacity[layer.id] ?? 0.75}
+                                      onChange={(e) =>
+                                        setOpacity((current) => ({
+                                          ...current,
+                                          [layer.id]: e.target.valueAsNumber,
+                                        }))
+                                      }
+                                    />
+                                  </label>
+                                  <button
+                                    className="button button--secondary"
+                                    type="button"
+                                    disabled={index === allowed.length - 1}
+                                    onClick={() => moveLayer(layer.id, 1)}
+                                  >
+                                    Выше
+                                  </button>
+                                  <button
+                                    className="button button--secondary"
+                                    type="button"
+                                    disabled={index === 0}
+                                    onClick={() => moveLayer(layer.id, -1)}
+                                  >
+                                    Ниже
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                            <details className="expand">
+                              <summary>Метаданные слоя</summary>
+                              <InfoList
+                                items={[
+                                  {
+                                    label: "Источник",
+                                    value: layer.source_reference,
+                                  },
+                                  {
+                                    label: "Основание",
+                                    value: layer.license_note,
+                                  },
+                                  {
+                                    label: "Дата наблюдения",
+                                    value: layer.observed_on ?? "Не указана",
+                                  },
+                                  {
+                                    label: "CRS и геометрии",
+                                    value: [
+                                      layer.crs,
+                                      ...layer.geometry_types,
+                                    ].join(" · "),
+                                  },
+                                  {
+                                    label: "Легенда слоя",
+                                    value:
+                                      "Зелёные контуры и линии, фиолетовые точки",
+                                  },
+                                  {
+                                    label: "Проверка",
+                                    value:
+                                      layer.verification_status ===
+                                      "geometry_validated"
+                                        ? "Геометрия проверена"
+                                        : "Требуется внешняя сверка",
+                                  },
+                                  {
+                                    label: "SHA-256",
+                                    value: layer.source_sha256,
+                                  },
+                                ]}
+                              />
+                              {admitted && (
+                                <button
+                                  type="button"
+                                  className="button button--secondary"
+                                  onClick={() => void revokeLayer(layer)}
+                                >
+                                  Отозвать допуск
+                                </button>
+                              )}
+                            </details>
+                          </div>
+                        );
+                      })}
+                  </div>
+                ) : (
+                  <p className="notice">В выбранной версии пока нет слоёв.</p>
+                )
+              }
+            </DataView>
+            <LayerImport
+              endpoint={endpoint}
+              onImported={layers.retry}
+              synthetic={synthetic}
+            />
+          </Panel>
+        </>
+      )}
     </div>
   );
 }

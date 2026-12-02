@@ -15,15 +15,33 @@ from starlette.concurrency import run_in_threadpool
 
 from . import db
 from .gis_geometry import GeometryError, coordinate_status, validate_feature_collection
+from .property_catalogue import cadastral_number
 from .property_model import PropertyType
 from .research import Disposition, _metadata, _problem, _records, _version
 
 router = APIRouter(prefix="/api/v1/research/gis/v1", tags=["GIS v1"])
 MAX_UPLOAD = 1024**2
 MAX_ROWS = 10_000
+PROJECTION_VERSION = 2
 MAX_RESULTS = 500
 MAX_LAYERS = 32
-GeometryKind = Literal["Point", "Polygon", "MultiPolygon"]
+GeometryKind = Literal[
+    "Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon"
+]
+LayerCategory = Literal[
+    "base",
+    "administrative",
+    "parcels",
+    "buildings",
+    "roads",
+    "transport",
+    "social",
+    "water",
+    "forest",
+    "restrictions",
+    "analytical",
+    "cadastral",
+]
 
 
 class LayerCommand(BaseModel):
@@ -33,9 +51,21 @@ class LayerCommand(BaseModel):
     license_note: str = Field(min_length=5, max_length=400)
     accuracy: str = Field(min_length=2, max_length=80)
     observed_on: date | None = None
-    synthetic: Literal[True]
+    category: LayerCategory = "analytical"
+    synthetic: bool
     allow_local: Literal[True]
     document: dict
+
+
+class CadastralAttributes(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    number: str = Field(min_length=10, max_length=60)
+    object_type: Literal["apartment", "residential_house", "land_parcel"]
+    address: str | None = Field(default=None, max_length=350)
+    area_m2: float | None = Field(default=None, gt=0, le=10**9)
+    land_category: str | None = Field(default=None, max_length=160)
+    permitted_use: str | None = Field(default=None, max_length=250)
+    cadastral_value: float | None = Field(default=None, ge=0, le=10**14)
 
 
 def _admitted(conn: db.Connection, version_id: UUID, *, importing=False) -> db.Row:
@@ -61,10 +91,7 @@ def _admitted(conn: db.Connection, version_id: UUID, *, importing=False) -> db.R
     """,
         (version_id,),
     ).fetchone()
-    if not permission or (
-        importing
-        and (not permission["allow_import"] or version["dataset_class"] != "synthetic")
-    ):
+    if not permission or (importing and not permission["allow_import"]):
         raise _problem(
             403,
             "gis_source_not_permitted",
@@ -78,7 +105,7 @@ def _listing_facts(request: Request, identity: UUID) -> list[dict]:
         mapping = version["profile"].get("mapping", {})
         rows = reader.execute(
             """
-           SELECT source_row,property_type,disposition,price,area,latitude,longitude,raw_json,property_json
+           SELECT source_row,property_type,disposition,price,area,latitude,longitude,raw_json,property_json,source_listing_id,is_duplicate
            FROM property_records ORDER BY source_row LIMIT ?
         """,
             (MAX_ROWS + 1,),
@@ -100,6 +127,8 @@ def _listing_facts(request: Request, identity: UUID) -> list[dict]:
         longitude,
         raw,
         profile,
+        source_listing_id,
+        is_duplicate,
     ) in rows:
         columns = json.loads(raw)["columns"]
         folded = {
@@ -129,6 +158,12 @@ def _listing_facts(request: Request, identity: UUID) -> list[dict]:
         accurate = (details.get("spatial") or {}).get("accuracy") or folded.get(
             "spatial_accuracy"
         )
+        try:
+            observed = date.fromisoformat(
+                (common.get("observed_at") or "")[:10]
+            ).isoformat()
+        except ValueError:
+            observed = None
         output.append(
             {
                 "source_row": source_row,
@@ -153,6 +188,9 @@ def _listing_facts(request: Request, identity: UUID) -> list[dict]:
                 "region": common.get("region") or folded.get("region"),
                 "address": common.get("address"),
                 "observed_at": common.get("observed_at"),
+                "observation_date": observed,
+                "source_listing_id": source_listing_id,
+                "is_duplicate": bool(is_duplicate),
                 "source_reference": version["source_name"],
             }
         )
@@ -167,7 +205,7 @@ def _project(conn: db.Connection, request: Request, version: db.Row) -> None:
     ).fetchone()
     if existing and (existing["source_sha256"], existing["geometry_version"]) == (
         version["source_sha256"],
-        1,
+        PROJECTION_VERSION,
     ):
         return
     # This lock also makes a failed build retryable without exposing partial rows.
@@ -180,7 +218,7 @@ def _project(conn: db.Connection, request: Request, version: db.Row) -> None:
     ).fetchone()
     if existing and (existing["source_sha256"], existing["geometry_version"]) == (
         version["source_sha256"],
-        1,
+        PROJECTION_VERSION,
     ):
         return
     listings = _listing_facts(request, identity)
@@ -188,21 +226,21 @@ def _project(conn: db.Connection, request: Request, version: db.Row) -> None:
         "DELETE FROM reip.gis_projection WHERE dataset_version_id=%s", (identity,)
     )
     conn.execute(
-        "INSERT INTO reip.gis_projection(dataset_version_id,source_sha256,geometry_version) VALUES (%s,%s,1)",
-        (identity, version["source_sha256"]),
+        "INSERT INTO reip.gis_projection(dataset_version_id,source_sha256,geometry_version) VALUES (%s,%s,%s)",
+        (identity, version["source_sha256"], PROJECTION_VERSION),
     )
     conn.execute(
         """
         INSERT INTO reip.gis_listing(dataset_version_id,source_row,property_type,quality,price,currency,area_m2,
-           building_area_m2,land_area_m2,region,address,observed_at,accuracy,spatial_status,source_reference,geometry_version,geom)
+           building_area_m2,land_area_m2,region,address,observed_at,accuracy,spatial_status,source_reference,geometry_version,observation_date,source_listing_id,is_duplicate,geom)
         SELECT %s,r.source_row,r.property_type,r.quality,r.price,r.currency,r.area_m2,r.building_area_m2,r.land_area_m2,
-           r.region,r.address,r.observed_at,r.accuracy,r.spatial_status,r.source_reference,1,
+           r.region,r.address,r.observed_at,r.accuracy,r.spatial_status,r.source_reference,%s,r.observation_date,r.source_listing_id,r.is_duplicate,
            CASE WHEN r.spatial_status='listing_reported' THEN public.ST_SetSRID(public.ST_MakePoint(r.longitude,r.latitude),4326) END
         FROM jsonb_to_recordset(%s) r(source_row bigint,property_type text,quality text,price float8,currency text,
            area_m2 float8,building_area_m2 float8,land_area_m2 float8,region text,address text,observed_at text,accuracy text,
-           spatial_status text,source_reference text,longitude float8,latitude float8)
+           spatial_status text,source_reference text,longitude float8,latitude float8,observation_date date,source_listing_id text,is_duplicate boolean)
     """,
-        (identity, Jsonb(listings)),
+        (identity, PROJECTION_VERSION, Jsonb(listings)),
     )
 
 
@@ -357,19 +395,74 @@ def layers(request: Request, version_id: UUID) -> dict:
         _admitted(conn, version_id)
         rows = conn.execute(
             """
-            SELECT id,name,version,source_reference,observed_on,accuracy FROM reip.gis_layer
-            WHERE dataset_version_id=%s AND allow_local ORDER BY name,version DESC
+            SELECT l.id,l.name,l.version,l.category,l.source_reference,l.observed_on,l.accuracy,
+                   l.license_note,l.synthetic,l.verification_status,l.revoked_at,l.source_sha256,
+                   'EPSG:4326' AS crs,
+                   CASE WHEN l.revoked_at IS NULL THEN 'admitted' ELSE 'revoked' END AS permission_status,
+                   CASE WHEN l.revoked_at IS NULL THEN x.bounds END AS bounds,
+                   x.object_count,x.geometry_types
+            FROM reip.gis_layer l CROSS JOIN LATERAL (
+                SELECT count(*) AS object_count,
+                       array_agg(DISTINCT geometry_kind ORDER BY geometry_kind) AS geometry_types,
+                       ARRAY[public.ST_XMin(public.ST_Extent(geom)),public.ST_YMin(public.ST_Extent(geom)),
+                             public.ST_XMax(public.ST_Extent(geom)),public.ST_YMax(public.ST_Extent(geom))] AS bounds
+                FROM reip.gis_feature WHERE layer_id=l.id
+            ) x
+            WHERE l.dataset_version_id=%s AND l.allow_local ORDER BY l.name,l.version DESC
         """,
             (version_id,),
         ).fetchall()
     return {"items": rows}
 
 
+@router.post("/datasets/{version_id}/layers/{layer_id}/revoke")
+def revoke_layer(request: Request, version_id: UUID, layer_id: UUID) -> dict:
+    with _metadata(request) as conn:
+        _admitted(conn, version_id)
+        result = conn.execute(
+            """
+            UPDATE reip.gis_layer SET revoked_at=coalesce(revoked_at,now())
+            WHERE dataset_version_id=%s AND id=%s RETURNING id,revoked_at
+            """,
+            (version_id, layer_id),
+        ).fetchone()
+        if not result:
+            raise _problem(404, "gis_layer_not_found", "The layer is unavailable.")
+    return result
+
+
 def _write_layer(request: Request, version_id: UUID, body: LayerCommand) -> dict:
     if body.observed_on and body.observed_on > date.today():
         raise _problem(422, "gis_invalid_layer_date", "Use an actual observation date.")
     try:
-        entries = validate_feature_collection(body.document)
+        entries = validate_feature_collection(
+            body.document, cadastral=body.category == "cadastral"
+        )
+        if body.category == "cadastral":
+            if not body.observed_on:
+                raise GeometryError("cadastral_observation_date_required")
+            numbers = set()
+            for entry in entries:
+                try:
+                    attrs = CadastralAttributes.model_validate(entry["cadastral"])
+                except ValidationError:
+                    raise GeometryError(
+                        "invalid_cadastral_metadata", entry["ordinal"]
+                    ) from None
+                number = cadastral_number(attrs.number)
+                if (
+                    not number
+                    or number in numbers
+                    or any(
+                        isinstance(value, str) and "\0" in value
+                        for value in attrs.model_dump().values()
+                    )
+                ):
+                    raise GeometryError(
+                        "invalid_or_duplicate_cadastral_number", entry["ordinal"]
+                    )
+                numbers.add(number)
+                entry["cadastral"] = {**attrs.model_dump(), "number": number}
         if any(
             "\0" in text
             for text in (
@@ -386,20 +479,41 @@ def _write_layer(request: Request, version_id: UUID, body: LayerCommand) -> dict
             exc.code,
             f"Layer validation failed at feature {exc.ordinal or 'collection'}.",
         ) from None
-    digest = hashlib.sha256(body.model_dump_json(exclude={"name"}).encode()).hexdigest()
+    digest_fields = {"name", "category"} if body.category == "analytical" else {"name"}
+    digest = hashlib.sha256(
+        body.model_dump_json(exclude=digest_fields).encode()
+    ).hexdigest()
     with _metadata(request) as conn:
         version = _admitted(conn, version_id, importing=True)
+        synthetic_dataset = version["dataset_class"] == "synthetic"
+        if body.synthetic != synthetic_dataset or (
+            not body.synthetic and not body.observed_on
+        ):
+            raise _problem(
+                403,
+                "gis_layer_admission",
+                "Confirm a matching local data class and actual observation date.",
+            )
         _project(conn, request, version)
         conn.execute(
             "SELECT pg_advisory_xact_lock(hashtextextended(%s,82450702))",
             (str(version_id),),
         )
         existing = conn.execute(
-            "SELECT id,version FROM reip.gis_layer WHERE dataset_version_id=%s AND name=%s AND source_sha256=%s",
+            "SELECT id,version,revoked_at FROM reip.gis_layer WHERE dataset_version_id=%s AND name=%s AND source_sha256=%s",
             (version_id, body.name, digest),
         ).fetchone()
         if existing:
-            return {**existing, "reused": True, "count": len(entries)}
+            if existing["revoked_at"]:
+                raise _problem(
+                    409, "gis_layer_revoked", "This source version was revoked."
+                )
+            return {
+                "id": existing["id"],
+                "version": existing["version"],
+                "reused": True,
+                "count": len(entries),
+            }
         count = conn.execute(
             "SELECT count(*) AS total FROM reip.gis_layer WHERE dataset_version_id=%s",
             (version_id,),
@@ -454,8 +568,8 @@ def _write_layer(request: Request, version_id: UUID, body: LayerCommand) -> dict
             )
         layer = conn.execute(
             """
-            INSERT INTO reip.gis_layer(dataset_version_id,name,version,source_reference,source_sha256,observed_on,accuracy,license_note,allow_local,synthetic)
-            SELECT %s,%s,coalesce(max(version),0)+1,%s,%s,%s,%s,%s,true,true FROM reip.gis_layer WHERE dataset_version_id=%s AND name=%s
+            INSERT INTO reip.gis_layer(dataset_version_id,name,version,source_reference,source_sha256,observed_on,accuracy,license_note,allow_local,synthetic,category,verification_status)
+            SELECT %s,%s,coalesce(max(version),0)+1,%s,%s,%s,%s,%s,true,%s,%s,%s FROM reip.gis_layer WHERE dataset_version_id=%s AND name=%s
             RETURNING id,version
         """,
             (
@@ -466,16 +580,19 @@ def _write_layer(request: Request, version_id: UUID, body: LayerCommand) -> dict
                 body.observed_on,
                 body.accuracy,
                 body.license_note,
+                body.synthetic,
+                body.category,
+                "geometry_validated" if body.synthetic else "requires_external_review",
                 version_id,
                 body.name,
             ),
         ).fetchone()
         conn.execute(
             """
-            INSERT INTO reip.gis_feature(layer_id,ordinal,label,source_row,geometry_kind,geometry_role,spatial_status,geometry_version,geom)
+            INSERT INTO reip.gis_feature(layer_id,ordinal,label,source_row,geometry_kind,geometry_role,spatial_status,geometry_version,geom,original_geometry,cadastral_attributes)
             SELECT %s,ordinal,label,source_row,kind,role,CASE WHEN role='cadastral' THEN 'requires_verification' ELSE 'source_supplied' END,%s,
-              public.ST_SetSRID(public.ST_GeomFromGeoJSON(geometry),4326)
-            FROM jsonb_to_recordset(%s) r(ordinal integer,label text,source_row bigint,kind text,role text,geometry jsonb)
+              public.ST_SetSRID(public.ST_GeomFromGeoJSON(geometry),4326),geometry,cadastral
+            FROM jsonb_to_recordset(%s) r(ordinal integer,label text,source_row bigint,kind text,role text,geometry jsonb,cadastral jsonb)
         """,
             (layer["id"], layer["version"], Jsonb(entries)),
         )
@@ -522,7 +639,7 @@ def layer_features(
         _admitted(conn, version_id)
         layer = conn.execute(
             """
-            SELECT id,source_reference,accuracy,observed_on FROM reip.gis_layer WHERE dataset_version_id=%s AND id=%s AND allow_local
+            SELECT id,source_reference,accuracy,observed_on FROM reip.gis_layer WHERE dataset_version_id=%s AND id=%s AND allow_local AND revoked_at IS NULL FOR SHARE
         """,
             (version_id, layer_id),
         ).fetchone()
@@ -535,10 +652,10 @@ def layer_features(
         rows = conn.execute(
             f"""
             WITH listing AS (SELECT * FROM reip.gis_listing WHERE dataset_version_id=%s AND {condition})
-            SELECT f.ordinal,f.label,f.source_row,f.geometry_kind,f.geometry_role,f.spatial_status,f.geometry_version,
+            SELECT f.ordinal,f.label,f.source_row,f.geometry_kind,f.geometry_role,f.spatial_status,f.geometry_version,f.cadastral_attributes,
                 p.property_type,p.price,p.currency,p.area_m2,p.building_area_m2,p.land_area_m2,p.address,p.region,p.quality,
                 public.ST_AsGeoJSON(f.geom,9,0)::jsonb AS geometry,
-                CASE WHEN f.geometry_kind<>'Point' THEN public.ST_Area(f.geom::public.geography) END AS geometry_area_m2
+                CASE WHEN f.geometry_kind IN ('Polygon','MultiPolygon') THEN public.ST_Area(f.geom::public.geography) END AS geometry_area_m2
             FROM reip.gis_feature f LEFT JOIN listing p ON p.source_row=f.source_row
             WHERE f.layer_id=%s AND (f.source_row IS NULL OR p.source_row IS NOT NULL) AND (%s::text IS NULL OR f.geometry_kind=%s)
                 AND f.geom && public.ST_MakeEnvelope(%s,%s,%s,%s,4326) AND public.ST_Intersects(f.geom,public.ST_MakeEnvelope(%s,%s,%s,%s,4326))
@@ -561,6 +678,7 @@ def layer_features(
             _feature(
                 {
                     **row,
+                    "layer_id": str(layer_id),
                     "source_reference": layer["source_reference"],
                     "accuracy": layer["accuracy"],
                     "observed_at": layer["observed_on"],

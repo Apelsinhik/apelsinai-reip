@@ -49,3 +49,7 @@ Product Owner принял PHASE 05.1B как исследовательский
 ## GIS Studio · PHASE 07.0–07.1
 
 Локальная Research Edition показывает квартиры, жилые дома и участки из допущенной версии набора. Изолированный профиль PostgreSQL 16 и PostGIS отдаёт MapLibre ограниченный GeoJSON в пределах области. Точки объявлений и импортированные синтетические контуры сохраняют отдельное происхождение и статус проверки. Стиль и ресурсы карты поставляются локально. [Установка и восстановление](docs/07_release/PostGIS-Installation-and-Migration-Guide.md) · [Руководство](docs/07_release/GIS-User-Guide.md) · [Замеры и скриншоты](docs/07_release/Interactive-Property-Map-Report.md).
+
+### GIS-слои, кадастровая сверка и Heatmap Studio
+
+GIS Studio управляет локальными GeoJSON-слоями, показывает объяснимых кандидатов на кадастровое сопоставление, хранит решения оператора и рассчитывает карты плотности и цен в PostGIS. Демонстрация использует авторские синтетические геометрии. [Руководство](docs/07_release/GIS-Analysis-User-Guide.md) · [Методика](docs/07_release/Spatial-Aggregation-Methodology.md) · [Замеры](docs/07_release/GIS-Performance-Report.md).

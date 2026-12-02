@@ -52,6 +52,18 @@ const errorMessages: Record<string, string> = {
   gis_duplicate_geometry: "В слое есть повторяющаяся геометрия.",
   gis_layer_too_large:
     "Файл вместе с паспортом слоя должен помещаться в 1 МиБ.",
+  gis_source_row_limit:
+    "Пространственный расчёт требует полной версии объёмом до 10 000 строк.",
+  cadastral_external_check_required:
+    "Сначала сохраните внешнюю сверку с источником, датой и доказательством.",
+  cadastral_confirmed_conflict:
+    "Разрешите конфликт с ранее подтверждённым кандидатом.",
+  cadastral_building_confirmation_required:
+    "Сначала подтвердите кадастровую сущность здания.",
+  heatmap_price_segment:
+    "Укажите один вид недвижимости и валюту для расчёта цены.",
+  heatmap_price_metric:
+    "Выберите показатель, соответствующий сегменту недвижимости.",
   invalid_bbox: "Область карты задана неверно. Укажите границы WGS84.",
   embedding_unavailable: "Локальная модель E5 или её CPU runtime недоступны.",
   embedding_busy:

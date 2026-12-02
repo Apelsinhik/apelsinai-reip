@@ -66,8 +66,20 @@ test("draws local GIS, expands a cluster, filters property and imports a polygon
     .getByRole("button", { name: /Кластер: [23] объявлений/ })
     .first();
   await expect(cluster).toBeVisible({ timeout: 15_000 });
+  const completion = page.waitForResponse(
+    (response) =>
+      response.ok() &&
+      new URL(response.url()).pathname.endsWith(
+        "/datasets/" + version + "/features",
+      ) &&
+      new URL(response.url()).searchParams.get("bbox") !== "-180,-90,180,90",
+  );
   await cluster.click();
-  await expect(cluster).toHaveCount(0, { timeout: 10_000 });
+  await completion;
+  await expect(async () => {
+    if (await cluster.isVisible()) await cluster.click();
+    await expect(cluster).toHaveCount(0, { timeout: 1500 });
+  }).toPass({ timeout: 10000 });
   await page
     .getByRole("button", { name: "Сбросить область", exact: true })
     .click();
@@ -105,7 +117,7 @@ test("draws local GIS, expands a cluster, filters property and imports a polygon
     page.getByText("Цена предложения за сотку", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText(/00:99:0123456:8.*Формат проверен/),
+    page.getByText("00:99:0123456:8 · Формат проверен", { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Открыть карточку реестра" }),

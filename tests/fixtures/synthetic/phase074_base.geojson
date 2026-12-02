@@ -1,0 +1,111 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "MultiPoint",
+        "coordinates": [
+          [
+            30.2009,
+            59.2001
+          ],
+          [
+            30.2018,
+            59.2011
+          ]
+        ]
+      },
+      "properties": {
+        "label": "Синтетические ориентиры"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            30.20005,
+            59.20008
+          ],
+          [
+            30.20115,
+            59.20036
+          ],
+          [
+            30.202,
+            59.2007
+          ]
+        ]
+      },
+      "properties": {
+        "label": "Синтетическая улица"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "MultiLineString",
+        "coordinates": [
+          [
+            [
+              30.2003,
+              59.201
+            ],
+            [
+              30.2008,
+              59.20052
+            ]
+          ],
+          [
+            [
+              30.20145,
+              59.20064
+            ],
+            [
+              30.2023,
+              59.2012
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "label": "Учебные проезды"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              30.20008,
+              59.2001
+            ],
+            [
+              30.2008,
+              59.2001
+            ],
+            [
+              30.2008,
+              59.20088
+            ],
+            [
+              30.20008,
+              59.20088
+            ],
+            [
+              30.20008,
+              59.2001
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "label": "Учебная зона"
+      }
+    }
+  ]
+}

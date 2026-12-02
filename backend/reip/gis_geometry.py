@@ -4,7 +4,14 @@ from __future__ import annotations
 
 from math import isfinite
 
-GEOMETRY_KINDS = ("Point", "Polygon", "MultiPolygon")
+GEOMETRY_KINDS = (
+    "Point",
+    "MultiPoint",
+    "LineString",
+    "MultiLineString",
+    "Polygon",
+    "MultiPolygon",
+)
 GEOMETRY_ROLES = (
     "reference",
     "approximate_location",
@@ -56,7 +63,39 @@ def _polygon(rings: object) -> int:
     return count
 
 
-def validate_feature_collection(document: dict) -> list[dict]:
+def _positions(coordinates: object, minimum: int) -> int:
+    if not isinstance(coordinates, list) or len(coordinates) < minimum:
+        raise GeometryError("empty_geometry")
+    if len(coordinates) > MAX_POSITIONS:
+        raise GeometryError("geometry_budget")
+    for position in coordinates:
+        validate_position(position)
+    if minimum == 2 and len({tuple(point) for point in coordinates}) < 2:
+        raise GeometryError("invalid_line")
+    return len(coordinates)
+
+
+def _geometry_positions(kind: str, coordinates: object) -> int:
+    if kind == "Point":
+        validate_position(coordinates)
+        return 1
+    if kind == "MultiPoint":
+        return _positions(coordinates, 1)
+    if kind == "LineString":
+        return _positions(coordinates, 2)
+    if kind == "Polygon":
+        return _polygon(coordinates)
+    if not isinstance(coordinates, list) or not coordinates:
+        raise GeometryError("empty_geometry")
+    count = 0
+    for part in coordinates:
+        count += _polygon(part) if kind == "MultiPolygon" else _positions(part, 2)
+        if count > MAX_POSITIONS:
+            raise GeometryError("geometry_budget")
+    return count
+
+
+def validate_feature_collection(document: dict, *, cadastral=False) -> list[dict]:
     if document.get("type") != "FeatureCollection" or not isinstance(
         document.get("features"), list
     ):
@@ -84,18 +123,7 @@ def validate_feature_collection(document: dict) -> list[dict]:
             kind, coordinates = geometry.get("type"), geometry.get("coordinates")
             if kind not in GEOMETRY_KINDS:
                 raise GeometryError("unsupported_geometry_type")
-            if kind == "Point":
-                validate_position(coordinates)
-                positions += 1
-            elif kind == "Polygon":
-                positions += _polygon(coordinates)
-            else:
-                if not isinstance(coordinates, list) or not coordinates:
-                    raise GeometryError("empty_geometry")
-                for polygon in coordinates:
-                    positions += _polygon(polygon)
-                    if positions > MAX_POSITIONS:
-                        raise GeometryError("geometry_budget")
+            positions += _geometry_positions(kind, coordinates)
             if positions > MAX_POSITIONS:
                 raise GeometryError("geometry_budget")
             properties = feature.get("properties")
@@ -105,10 +133,20 @@ def validate_feature_collection(document: dict) -> list[dict]:
                 "label",
                 "source_row",
                 "role",
+                "cadastral",
             }:
                 raise GeometryError("unsupported_feature_properties")
             label, row = properties.get("label"), properties.get("source_row")
-            role = properties.get("role", "reference")
+            role = properties.get("role", "cadastral" if cadastral else "reference")
+            attributes = properties.get("cadastral")
+            if cadastral and (
+                not isinstance(attributes, dict)
+                or role != "cadastral"
+                or row is not None
+            ):
+                raise GeometryError("invalid_cadastral_metadata")
+            if not cadastral and "cadastral" in properties:
+                raise GeometryError("cadastral_layer_required")
             if (
                 label is not None
                 and (not isinstance(label, str) or len(label) > 160 or "\0" in label)
@@ -118,7 +156,7 @@ def validate_feature_collection(document: dict) -> list[dict]:
                 or role == "approximate_location"
                 and kind != "Point"
                 or role in {"building", "parcel", "cadastral"}
-                and kind == "Point"
+                and kind not in {"Polygon", "MultiPolygon"}
             ):
                 raise GeometryError("invalid_feature_metadata")
             saved.append(
@@ -128,6 +166,7 @@ def validate_feature_collection(document: dict) -> list[dict]:
                     "role": role,
                     "label": label,
                     "source_row": row,
+                    "cadastral": attributes,
                     "geometry": {"type": kind, "coordinates": coordinates},
                 }
             )
