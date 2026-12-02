@@ -1,0 +1,191 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          30.314,
+          59.937
+        ]
+      },
+      "properties": {
+        "label": "Синтетическая станция",
+        "infrastructure_type": "metro"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          30.315,
+          59.938
+        ]
+      },
+      "properties": {
+        "label": "Синтетическая школа А",
+        "infrastructure_type": "school"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          30.32,
+          59.94
+        ]
+      },
+      "properties": {
+        "label": "Синтетическая школа Б",
+        "infrastructure_type": "school"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          30.314,
+          59.94
+        ]
+      },
+      "properties": {
+        "label": "Синтетический магазин",
+        "infrastructure_type": "shop"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          30.318,
+          59.9402
+        ]
+      },
+      "properties": {
+        "label": "Синтетический детский сад",
+        "infrastructure_type": "kindergarten"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          30.322,
+          59.946
+        ]
+      },
+      "properties": {
+        "label": "Синтетический медпункт",
+        "infrastructure_type": "healthcare"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          30.312,
+          59.9382
+        ]
+      },
+      "properties": {
+        "label": "Синтетическая остановка",
+        "infrastructure_type": "stop"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            30.309,
+            59.934
+          ],
+          [
+            30.311,
+            59.941
+          ]
+        ]
+      },
+      "properties": {
+        "label": "Синтетическая дорога",
+        "infrastructure_type": "road"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              30.31,
+              59.939
+            ],
+            [
+              30.312,
+              59.939
+            ],
+            [
+              30.312,
+              59.942
+            ],
+            [
+              30.31,
+              59.942
+            ],
+            [
+              30.31,
+              59.939
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "label": "Синтетический водоём",
+        "infrastructure_type": "water"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              30.322,
+              59.938
+            ],
+            [
+              30.326,
+              59.938
+            ],
+            [
+              30.326,
+              59.941
+            ],
+            [
+              30.322,
+              59.941
+            ],
+            [
+              30.322,
+              59.938
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "label": "Синтетический парк",
+        "infrastructure_type": "park"
+      }
+    }
+  ]
+}

@@ -100,6 +100,16 @@ def heatmap(
     )
     with _metadata(request) as conn:
         version = _admitted(conn, version_id)
+        if (
+            mode == "price"
+            and version["dataset_class"] == "user_local"
+            and min_sample < 5
+        ):
+            raise _problem(
+                422,
+                "heatmap_private_minimum",
+                "Local user data requires at least five priced observations per cell.",
+            )
         _project(conn, request, version)
         if cell_x is not None:
             return _cell_rows(

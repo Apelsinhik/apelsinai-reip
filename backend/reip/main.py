@@ -18,9 +18,10 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from . import gis_cadastral, gis_heatmap
+from . import gis_cadastral, gis_heatmap, gis_spatial
 from .ai import AIWorker
 from .ai import router as ai_router
+from .basemap import router as basemap_router
 from .config import Settings, is_local_authority
 from .db import check_database
 from .gis import router as gis_router
@@ -286,9 +287,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(research_router)
     app.include_router(ai_router)
     app.include_router(semantic_router)
+    app.include_router(basemap_router)
     app.include_router(gis_router)
     app.include_router(gis_cadastral.router)
     app.include_router(gis_heatmap.router)
+    app.include_router(gis_spatial.router)
     return app
 
 

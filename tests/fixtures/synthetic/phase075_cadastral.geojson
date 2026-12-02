@@ -1,0 +1,81 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              30.31875,
+              59.94092
+            ],
+            [
+              30.31913,
+              59.94092
+            ],
+            [
+              30.31913,
+              59.94108
+            ],
+            [
+              30.31875,
+              59.94108
+            ],
+            [
+              30.31875,
+              59.94092
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "label": "Вымышленный контур здания",
+        "cadastral": {
+          "number": "00:88:0123456:17",
+          "object_type": "residential_house",
+          "area_m2": 110
+        }
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              30.31866,
+              59.94068
+            ],
+            [
+              30.3194,
+              59.94068
+            ],
+            [
+              30.3194,
+              59.94131
+            ],
+            [
+              30.31866,
+              59.94131
+            ],
+            [
+              30.31866,
+              59.94068
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "label": "Вымышленный контур участка",
+        "cadastral": {
+          "number": "00:88:0123456:18",
+          "object_type": "land_parcel",
+          "area_m2": 700
+        }
+      }
+    }
+  ]
+}

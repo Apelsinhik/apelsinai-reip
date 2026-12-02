@@ -12,6 +12,7 @@ import {
   Map as LibreMap,
   Marker,
   NavigationControl,
+  AttributionControl,
   Popup,
   setWorkerUrl,
 } from "maplibre-gl";
@@ -20,7 +21,9 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { RecordAI } from "./AIEnrichment";
 import CadastralStudio from "./CadastralStudio";
+import { mapStyle, type Basemap } from "./Basemap";
 import HeatmapStudio from "./HeatmapStudio";
+import SpatialStudio, { type Point } from "./SpatialStudio";
 import { DataView, ErrorNotice, InfoList, Panel, useApi } from "./data-ui";
 import { PropertyFilter, valueLabel } from "./property-ui";
 import {
@@ -81,6 +84,8 @@ type Layer = {
   bounds: Bounds | null;
   geometry_types: string[];
   object_count: number;
+  infrastructure_types?: string[];
+  complete_coverage?: boolean;
 };
 type VisibleLayer = { id: string; opacity: number; shapes: Collection };
 const noOverlays: VisibleLayer[] = [];
@@ -149,10 +154,16 @@ function MapCanvas({
   onArea,
   onSelect,
   fitLayer,
+  basemap,
+  synthetic,
+  onCoordinate,
 }: {
   points: Collection;
   overlay: VisibleLayer[];
   fitLayer?: { bounds: Bounds };
+  basemap?: Basemap;
+  synthetic?: boolean;
+  onCoordinate?: (point: [number, number]) => void;
   onArea: (bbox: string) => void;
   onSelect: (props: Props) => void;
 }) {
@@ -160,7 +171,9 @@ function MapCanvas({
   const mapRef = useRef<LibreMap | null>(null);
   const markers = useRef(new Map<number, Marker>());
   const popup = useRef<Popup | null>(null);
-  const initialFit = useRef(false);
+  const initialFit = useRef(Boolean(basemap));
+  const coordinate = useRef(onCoordinate);
+  coordinate.current = onCoordinate;
   const activeOverlays = useRef<string[]>([]);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -171,19 +184,13 @@ function MapCanvas({
     try {
       map = new LibreMap({
         container: container.current,
-        style: {
-          version: 8,
-          sources: {},
-          layers: [
-            {
-              id: "paper",
-              type: "background",
-              paint: { "background-color": "#e9edeb" },
-            },
-          ],
-        },
-        center: [30.2, 59.2],
-        zoom: 3,
+        style: mapStyle(basemap),
+        ...(basemap
+          ? {
+              bounds: basemap.bounds,
+              fitBoundsOptions: { padding: 28, maxZoom: 14 },
+            }
+          : { center: [30.2, 59.2], zoom: 3 }),
         maxZoom: 18,
         renderWorldCopies: false,
         attributionControl: false,
@@ -200,6 +207,11 @@ function MapCanvas({
     }
     mapRef.current = map;
     map.addControl(new NavigationControl({ showCompass: false }));
+    if (basemap)
+      map.addControl(
+        new AttributionControl({ compact: false }),
+        "bottom-right",
+      );
     const currentMarkers = markers.current;
     const clusterMarkers = () => {
       if (!map.getLayer("clusters")) return;
@@ -304,6 +316,10 @@ function MapCanvas({
         ),
       );
       map.on("click", (event) => {
+        if (coordinate.current) {
+          coordinate.current([event.lngLat.lng, event.lngLat.lat]);
+          return;
+        }
         const [feature] = map.queryRenderedFeatures(event.point, {
           layers: interactiveLayers(),
         });
@@ -335,7 +351,7 @@ function MapCanvas({
       map.remove();
       mapRef.current = null;
     };
-  }, [onArea, onSelect]);
+  }, [basemap, onArea, onSelect]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -472,7 +488,13 @@ function MapCanvas({
         >
           Сбросить область
         </button>
-        <span>Координатная схема WGS84 · локальный режим</span>
+        <span>
+          {basemap
+            ? basemap.name +
+              " · локальный PMTiles" +
+              (synthetic ? " · учебные объекты" : "")
+            : "Координатная схема WGS84 · локальный режим"}
+        </span>
       </div>
       <div
         className="gis-map"
@@ -619,6 +641,14 @@ function LayerImport({
             license_note: fields.get("license"),
             observed_on: fields.get("observed") || null,
             category: fields.get("category"),
+            infrastructure_types: String(fields.get("kinds") ?? "")
+              .split(",")
+              .map((item) => item.trim())
+              .filter(Boolean),
+            coverage_bounds: fields.get("coverage")
+              ? String(fields.get("coverage")).split(",").map(Number)
+              : null,
+            complete_coverage: fields.has("complete"),
             synthetic,
             allow_local: fields.has("allow"),
           }),
@@ -689,6 +719,23 @@ function LayerImport({
             <input name="observed" type="date" required={!synthetic} />
           </label>
         </div>
+        <details className="expand">
+          <summary>Покрытие инфраструктуры</summary>
+          <div className="mapping-grid">
+            <label className="field">
+              Типы покрытия через запятую
+              <input name="kinds" placeholder="metro, school, shop, water" />
+            </label>
+            <label className="field">
+              Границы покрытия W,S,E,N
+              <input name="coverage" maxLength={110} />
+            </label>
+          </div>
+          <label className="checkbox-field">
+            <input type="checkbox" name="complete" />
+            Подтверждаю полноту заявленных типов внутри границ
+          </label>
+        </details>
         <label className="checkbox-field">
           <input name="allow" type="checkbox" required />
           {synthetic
@@ -726,12 +773,78 @@ const numericFilters = [
   ["max_land_area", "Площадь участка до, м²"],
 ] as const;
 
+function SpatialMap({
+  shape,
+  onCoordinate,
+  onArea,
+  basemap,
+  synthetic,
+  points,
+  existing,
+}: {
+  shape: FeatureCollection<Geometry, { label: string; metric_color: string }>;
+  onCoordinate: (point: Point) => void;
+  onArea: (bbox: string) => void;
+  basemap?: Basemap;
+  synthetic?: boolean;
+  points: Collection;
+  existing: VisibleLayer[];
+}) {
+  const noop = useCallback(() => {}, []);
+  const overlay = useMemo(
+    (): VisibleLayer[] => [
+      ...existing,
+      {
+        id: "selection",
+        opacity: 0.75,
+        shapes: {
+          type: "FeatureCollection",
+          features: shape.features.map((item) => ({
+            ...item,
+            properties: {
+              ...item.properties,
+              source_row: null,
+              property_type: null,
+              price: null,
+              currency: null,
+              area_m2: null,
+              address: null,
+              observed_at: null,
+              source_reference: "",
+              accuracy: "",
+              spatial_status: "",
+              geometry_version: 1,
+            },
+          })),
+        },
+      },
+    ],
+    [shape, existing],
+  );
+  return (
+    <MapCanvas
+      basemap={basemap}
+      synthetic={synthetic}
+      key={basemap?.id ?? "paper"}
+      points={points}
+      overlay={overlay}
+      onArea={onArea}
+      onCoordinate={onCoordinate}
+      onSelect={noop}
+    />
+  );
+}
+
 function HeatmapMap({
   data,
   opacity,
   onSelect,
   onArea,
+  basemap,
+  synthetic,
 }: {
+  basemap?: Basemap;
+  synthetic?: boolean;
   data: FeatureCollection<
     Geometry,
     { cell_id: string; label: string; metric_color: string }
@@ -777,6 +890,9 @@ function HeatmapMap({
   );
   return (
     <MapCanvas
+      basemap={basemap}
+      synthetic={synthetic}
+      key={basemap?.id ?? "paper"}
       points={empty}
       overlay={layers}
       onArea={onArea}
@@ -793,7 +909,19 @@ export default function GisStudio({
   synthetic: boolean;
 }) {
   const endpoint = `/gis/v1/datasets/${encodeURIComponent(version)}`;
-  const [heatMode, setHeatMode] = useState(false);
+  const getMaps = useCallback(
+    (signal: AbortSignal) =>
+      request<{ items: Basemap[] }>("/basemaps", { signal }),
+    [],
+  );
+  const mapCatalogue = useApi("basemaps", getMaps);
+  const maps =
+    mapCatalogue.state.phase === "ready" ? mapCatalogue.state.data.items : [];
+  const [mapId, setMapId] = useState(
+    () => new URLSearchParams(window.location.search).get("basemap") ?? "",
+  );
+  const basemap = maps.find((item) => item.id === mapId);
+  const [mode, setMode] = useState<"map" | "heat" | "spatial">("map");
   const [heatBounds, setHeatBounds] = useState(defaultBBox);
   const [draftType, setDraftType] = useState<PropertyType | "">("");
   const [filters, setFilters] = useState("");
@@ -907,21 +1035,82 @@ export default function GisStudio({
         <button
           type="button"
           className="button button--secondary"
-          aria-pressed={!heatMode}
-          onClick={() => setHeatMode(false)}
+          aria-pressed={mode === "map"}
+          onClick={() => setMode("map")}
         >
           Карта и слои
         </button>
         <button
           type="button"
           className="button button--secondary"
-          aria-pressed={heatMode}
-          onClick={() => setHeatMode(true)}
+          aria-pressed={mode === "heat"}
+          onClick={() => setMode("heat")}
         >
           Heatmap Studio
         </button>
+        <button
+          type="button"
+          className="button button--secondary"
+          aria-pressed={mode === "spatial"}
+          onClick={() => setMode("spatial")}
+        >
+          Пространственный анализ
+        </button>
       </div>
-      {heatMode ? (
+      {maps.length > 0 && (
+        <div className="gis-toolbar">
+          <label className="field">
+            Картографическая основа
+            <select
+              value={basemap?.id ?? ""}
+              onChange={(event) => setMapId(event.currentTarget.value)}
+            >
+              <option value="">Координатная схема</option>
+              {maps.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {basemap && (
+            <details className="expand">
+              <summary>Метаданные подложки</summary>
+              <p>
+                {basemap.version} · {basemap.license} ·{" "}
+                {number.format(basemap.bytes)} байт · z{basemap.minzoom}–
+                {basemap.maxzoom}
+              </p>
+              <p>SHA-256 {basemap.sha256}</p>
+            </details>
+          )}
+        </div>
+      )}
+      {basemap && synthetic && (
+        <p className="notice">
+          Учебные объявления и кадастровые контуры имеют вымышленное
+          происхождение. Подложка показывает реальную географию.
+        </p>
+      )}
+      {mode === "spatial" ? (
+        <SpatialStudio
+          version={version}
+          endpoint={endpoint}
+          available={catalogue ?? []}
+          view={bbox}
+          renderMap={(shape, onCoordinate) => (
+            <SpatialMap
+              shape={shape}
+              onCoordinate={onCoordinate}
+              onArea={updateArea}
+              basemap={basemap}
+              synthetic={synthetic}
+              points={response ?? empty}
+              existing={styles}
+            />
+          )}
+        />
+      ) : mode === "heat" ? (
         <HeatmapStudio
           endpoint={endpoint}
           version={version}
@@ -932,6 +1121,8 @@ export default function GisStudio({
               opacity={alpha}
               onSelect={select}
               onArea={setHeatBounds}
+              basemap={basemap}
+              synthetic={synthetic}
             />
           )}
         />
@@ -1027,6 +1218,9 @@ export default function GisStudio({
                 onArea={updateArea}
                 onSelect={choose}
                 fitLayer={fitLayer}
+                basemap={basemap}
+                synthetic={synthetic}
+                key={basemap?.id ?? "paper"}
               />
             )}
             <ul className="gis-legend" aria-label="Легенда карты">

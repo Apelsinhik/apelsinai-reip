@@ -19,6 +19,18 @@ GEOMETRY_ROLES = (
     "parcel",
     "cadastral",
 )
+INFRASTRUCTURE_TYPES = (
+    "metro",
+    "rail",
+    "stop",
+    "school",
+    "kindergarten",
+    "healthcare",
+    "shop",
+    "road",
+    "park",
+    "water",
+)
 MAX_FEATURES = 250
 MAX_POSITIONS = 24_000
 CRS = {"epsg:4326", "urn:ogc:def:crs:ogc::crs84", "ogc:crs84", "wgs84"}
@@ -134,11 +146,18 @@ def validate_feature_collection(document: dict, *, cadastral=False) -> list[dict
                 "source_row",
                 "role",
                 "cadastral",
+                "infrastructure_type",
             }:
                 raise GeometryError("unsupported_feature_properties")
             label, row = properties.get("label"), properties.get("source_row")
             role = properties.get("role", "cadastral" if cadastral else "reference")
             attributes = properties.get("cadastral")
+            infrastructure_type = properties.get("infrastructure_type")
+            if (
+                infrastructure_type is not None
+                and infrastructure_type not in INFRASTRUCTURE_TYPES
+            ):
+                raise GeometryError("invalid_infrastructure_type")
             if cadastral and (
                 not isinstance(attributes, dict)
                 or role != "cadastral"
@@ -167,6 +186,7 @@ def validate_feature_collection(document: dict, *, cadastral=False) -> list[dict
                     "label": label,
                     "source_row": row,
                     "cadastral": attributes,
+                    "infrastructure_type": infrastructure_type,
                     "geometry": {"type": kind, "coordinates": coordinates},
                 }
             )

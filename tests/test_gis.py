@@ -558,3 +558,204 @@ def test_house_and_parcel_price_denominators(spatial):
             .json()
         )
         assert hidden["features"][0]["properties"]["median"] is None
+
+
+def test_basemap_catalogue_integrity_range_and_resource_allowlist(tmp_path):
+    from hashlib import sha256
+
+    archive = b"PMTiles" + bytes([3]) + bytes(range(256)) * 100
+    tag = sha256(archive).hexdigest()
+    directory = tmp_path / "basemaps" / "local-pilot"
+    glyphs = directory / "glyphs"
+    glyphs.mkdir(parents=True)
+    (directory / "map.pmtiles").write_bytes(archive)
+    (glyphs / "1024-1279.pbf").write_bytes(b"glyph-wire-test")
+    manifest = {
+        "id": "local-pilot",
+        "name": "Controlled PMTiles response",
+        "version": "fixture-1",
+        "reference": "Local synthetic bytes",
+        "license": "ODbL-1.0",
+        "sha256": tag,
+        "bytes": len(archive),
+        "bounds": [29, 59, 30, 61],
+        "minzoom": 10,
+        "maxzoom": 15,
+        "glyphs": ["0-255.pbf", "1024-1279.pbf"],
+        "sprites": False,
+    }
+    (directory / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    prefix = API + "/basemaps"
+    with TestClient(
+        create_app(Settings(data_dir=tmp_path)), base_url="http://127.0.0.1:8000"
+    ) as client:
+        assert len(client.get(prefix).raise_for_status().json()["items"]) == 1
+        path = prefix + "/local-pilot/map.pmtiles"
+        checked = client.get(path, headers={"Range": "bytes=16-47"})
+        assert checked.status_code == 206 and checked.content == archive[16:48]
+        assert checked.headers["content-range"] == f"bytes 16-47/{len(archive)}"
+        assert checked.headers["etag"] == chr(34) + tag + chr(34)
+        assert client.head(path).headers["content-length"] == str(len(archive))
+        assert (
+            client.get(path).status_code == 416
+            and client.get(path, headers={"Range": "bytes=0-3,8-11"}).status_code == 416
+        )
+        assert (
+            client.get(
+                prefix + "/local-pilot/glyphs/Noto%20Sans%20Regular/1024-1279.pbf"
+            ).status_code
+            == 200
+        )
+        assert (
+            client.get(
+                prefix + "/local-pilot/glyphs/another-font/1024-1279.pbf"
+            ).status_code
+            == 404
+        )
+        assert (
+            client.get(
+                prefix + "/missing/map.pmtiles", headers={"Range": "bytes=0-127"}
+            ).status_code
+            == 404
+        )
+        (directory / "map.pmtiles").write_bytes(archive[:-1] + b"x")
+        assert client.get(path, headers={"Range": "bytes=0-127"}).status_code == 404
+
+
+def test_spatial_boundaries_geodesic_buffer_and_full_segments(spatial):
+    data = b"""source_listing_id,price,area,property_type,currency,latitude,longitude
+A,1000000,50,apartment,RUB,0,0
+B,2000000,50,apartment,RUB,0,0.002
+C,3000000,50,apartment,RUB,0,0.003
+D,4000000,50,apartment,RUB,0,0.004
+"""
+    version = read_version(spatial, content=data, accepted=4)
+    endpoint = f"{GIS}/datasets/{version}/spatial/selection"
+    short = (
+        spatial.post(
+            endpoint, json={"mode": "circle", "center": [0, 0], "radius_m": 250}
+        )
+        .raise_for_status()
+        .json()
+    )
+    assert short["method"] == "geography-spheroid" and short["counts"]["selected"] == 2
+    assert short["geometry"]["type"] == "Polygon"
+    big = (
+        spatial.post(
+            endpoint, json={"mode": "circle", "source_row": 1, "radius_m": 500}
+        )
+        .raise_for_status()
+        .json()
+    )
+    assert (
+        big["counts"]["selected"] == 4
+        and big["segments"][0]["price"]["median"] == 2500000
+    )
+    rect = (
+        spatial.post(
+            endpoint, json={"mode": "rectangle", "bbox": "0,-0.001,0.002,0.001"}
+        )
+        .raise_for_status()
+        .json()
+    )
+    assert [x["source_row"] for x in rect["items"]] == [1, 2]
+    polygon = {
+        "mode": "polygon",
+        "rings": [
+            [[-0.001, -0.001], [0.003, -0.001], [0.003, 0.001], [-0.001, -0.001]]
+        ],
+    }
+    assert (
+        spatial.post(endpoint, json=polygon)
+        .raise_for_status()
+        .json()["counts"]["selected"]
+        == 2
+    )
+    assert (
+        spatial.post(
+            endpoint, json={"mode": "circle", "center": [0, 0], "radius_m": 10001}
+        ).status_code
+        == 422
+    )
+
+
+def test_spatial_infrastructure_features_coverage_history_and_revocation(spatial):
+    version = read_version(spatial)
+    base = f"{GIS}/datasets/{version}"
+    body = layer_body(
+        json.loads(
+            (FIXTURES / "phase075_infrastructure.geojson").read_text(encoding="utf-8")
+        )
+    )
+    body.update(
+        category="transport",
+        coverage_bounds=[30.27, 59.916, 30.36, 59.965],
+        complete_coverage=True,
+        infrastructure_types=["rail"],
+        observed_on="2026-12-02",
+    )
+    layer = spatial.post(base + "/layers", json=body).raise_for_status().json()["id"]
+    admin_doc = json.loads(
+        (FIXTURES / "phase075_administrative.geojson").read_text(encoding="utf-8")
+    )
+    admin = (
+        spatial.post(
+            base + "/layers",
+            json={
+                **layer_body(admin_doc),
+                "name": "Admin fixture",
+                "category": "administrative",
+            },
+        )
+        .raise_for_status()
+        .json()["id"]
+    )
+    selection = (
+        spatial.post(
+            base + "/spatial/selection",
+            json={
+                "mode": "administrative",
+                "admin_layer_id": admin,
+                "admin_ordinal": 1,
+                "layer_ids": [layer],
+            },
+        )
+        .raise_for_status()
+        .json()
+    )
+    assert (
+        selection["infrastructure_intersections"]
+        and selection["counts"]["selected"] == 0
+    )
+    request = {
+        "center": [30.313, 59.937],
+        "layer_ids": [layer, admin],
+        "radius_m": 1000,
+    }
+    data = (
+        spatial.post(base + "/spatial/features", json=request).raise_for_status().json()
+    )
+    run = data["run_id"]
+    assert (
+        spatial.get(base + "/spatial/features/" + run)
+        .raise_for_status()
+        .json()["method_version"]
+        == "spatial-v1"
+    )
+    features = {item["name"]: item for item in data["features"]}
+    assert data["infrastructure"]["rail"]["count"] == 0
+    assert data["infrastructure"]["metro"]["count"] == 1
+    assert features["distance_to_metro_m"]["value"] == pytest.approx(55.85, abs=0.25)
+    assert features["schools_within_1000m"]["value"] == 2
+    assert features["administrative_area"]["value"] == "Вымышленный испытательный округ"
+    assert features["local_median_offer_price"]["value"] is None
+    assert features["distance_to_school_m"]["sources"][0]["id"] == layer
+    missing = (
+        spatial.post(base + "/spatial/features", json={"source_row": 4})
+        .raise_for_status()
+        .json()
+    )
+    assert all(item["value"] is None for item in missing["features"])
+    spatial.post(base + "/layers/" + layer + "/revoke").raise_for_status()
+    assert spatial.get(base + "/spatial/features/" + run).status_code == 403
+    assert spatial.post(base + "/spatial/features", json=request).status_code == 403

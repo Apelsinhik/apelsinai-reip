@@ -100,3 +100,6 @@ publication-staging/
 !tests/fixtures/synthetic/phase07_overlay.geojson
 !tests/fixtures/synthetic/phase074_base.geojson
 !tests/fixtures/synthetic/phase074_cadastral.geojson
+!tests/fixtures/synthetic/phase075_infrastructure.geojson
+!tests/fixtures/synthetic/phase075_administrative.geojson
+!tests/fixtures/synthetic/phase075_cadastral.geojson

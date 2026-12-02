@@ -53,3 +53,7 @@ Product Owner принял PHASE 05.1B как исследовательский
 ### GIS-слои, кадастровая сверка и Heatmap Studio
 
 GIS Studio управляет локальными GeoJSON-слоями, показывает объяснимых кандидатов на кадастровое сопоставление, хранит решения оператора и рассчитывает карты плотности и цен в PostGIS. Демонстрация использует авторские синтетические геометрии. [Руководство](docs/07_release/GIS-Analysis-User-Guide.md) · [Методика](docs/07_release/Spatial-Aggregation-Methodology.md) · [Замеры](docs/07_release/GIS-Performance-Report.md).
+
+### Офлайн-подложка и Spatial Analytics Studio
+
+Пилот Санкт-Петербурга использует локальную вырезку OpenStreetMap / Protomaps PMTiles с кириллицей и атрибуцией. В существующей GIS Studio работают пространственный отбор, геодезические буферы, анализ инфраструктуры и сохранение версионированных признаков. [Настройка](docs/07_release/Offline-Basemap-Guide.md) · [Отчёт и замеры](docs/07_release/Spatial-Analytics-Report.md).

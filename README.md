@@ -175,3 +175,7 @@ The local Research Edition maps apartments, houses and land parcels from an admi
 ### GIS layers, cadastral review and Heatmap Studio
 
 GIS Studio manages local GeoJSON layers, explainable cadastral candidates and operator review history, and PostGIS density and price maps. The demonstration uses authored synthetic geometries. [GIS analysis user guide](docs/07_release/GIS-Analysis-User-Guide.md) · [Aggregation method](docs/07_release/Spatial-Aggregation-Methodology.md) · [Performance](docs/07_release/GIS-Performance-Report.md).
+
+### Offline basemap and Spatial Analytics Studio
+
+The Saint Petersburg pilot serves a local OpenStreetMap / Protomaps PMTiles extract with Cyrillic labels and attribution. Spatial selection, geodesic buffers, infrastructure analysis, and versioned feature records share the existing GIS Studio. [Offline setup](docs/07_release/Offline-Basemap-Guide.md) · [Spatial methods and checks](docs/07_release/Spatial-Analytics-Report.md).

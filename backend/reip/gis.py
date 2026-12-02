@@ -14,7 +14,12 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from . import db
-from .gis_geometry import GeometryError, coordinate_status, validate_feature_collection
+from .gis_geometry import (
+    INFRASTRUCTURE_TYPES,
+    GeometryError,
+    coordinate_status,
+    validate_feature_collection,
+)
 from .property_catalogue import cadastral_number
 from .property_model import PropertyType
 from .research import Disposition, _metadata, _problem, _records, _version
@@ -52,6 +57,9 @@ class LayerCommand(BaseModel):
     accuracy: str = Field(min_length=2, max_length=80)
     observed_on: date | None = None
     category: LayerCategory = "analytical"
+    coverage_bounds: tuple[float, float, float, float] | None = None
+    complete_coverage: bool = False
+    infrastructure_types: list[str] = Field(default_factory=list, max_length=10)
     synthetic: bool
     allow_local: Literal[True]
     document: dict
@@ -397,6 +405,7 @@ def layers(request: Request, version_id: UUID) -> dict:
             """
             SELECT l.id,l.name,l.version,l.category,l.source_reference,l.observed_on,l.accuracy,
                    l.license_note,l.synthetic,l.verification_status,l.revoked_at,l.source_sha256,
+                   l.coverage_bounds,l.complete_coverage,l.infrastructure_types,
                    'EPSG:4326' AS crs,
                    CASE WHEN l.revoked_at IS NULL THEN 'admitted' ELSE 'revoked' END AS permission_status,
                    CASE WHEN l.revoked_at IS NULL THEN x.bounds END AS bounds,
@@ -438,6 +447,22 @@ def _write_layer(request: Request, version_id: UUID, body: LayerCommand) -> dict
         entries = validate_feature_collection(
             body.document, cadastral=body.category == "cadastral"
         )
+        declared = set(body.infrastructure_types)
+        inferred = {
+            entry["infrastructure_type"]
+            for entry in entries
+            if entry["infrastructure_type"]
+        }
+        if (
+            declared - set(INFRASTRUCTURE_TYPES)
+            or body.complete_coverage
+            and (not body.coverage_bounds or not (declared or inferred))
+            or body.category == "cadastral"
+            and (declared or inferred)
+        ):
+            raise GeometryError("invalid_infrastructure_coverage")
+        if body.coverage_bounds:
+            _bbox(",".join(map(str, body.coverage_bounds)))
         if body.category == "cadastral":
             if not body.observed_on:
                 raise GeometryError("cadastral_observation_date_required")
@@ -479,7 +504,15 @@ def _write_layer(request: Request, version_id: UUID, body: LayerCommand) -> dict
             exc.code,
             f"Layer validation failed at feature {exc.ordinal or 'collection'}.",
         ) from None
-    digest_fields = {"name", "category"} if body.category == "analytical" else {"name"}
+    digest_fields = {"name"}
+    if body.category == "analytical":
+        digest_fields.add("category")
+    if not (
+        body.coverage_bounds or body.complete_coverage or body.infrastructure_types
+    ):
+        digest_fields.update(
+            {"coverage_bounds", "complete_coverage", "infrastructure_types"}
+        )
     digest = hashlib.sha256(
         body.model_dump_json(exclude=digest_fields).encode()
     ).hexdigest()
@@ -568,8 +601,8 @@ def _write_layer(request: Request, version_id: UUID, body: LayerCommand) -> dict
             )
         layer = conn.execute(
             """
-            INSERT INTO reip.gis_layer(dataset_version_id,name,version,source_reference,source_sha256,observed_on,accuracy,license_note,allow_local,synthetic,category,verification_status)
-            SELECT %s,%s,coalesce(max(version),0)+1,%s,%s,%s,%s,%s,true,%s,%s,%s FROM reip.gis_layer WHERE dataset_version_id=%s AND name=%s
+            INSERT INTO reip.gis_layer(dataset_version_id,name,version,source_reference,source_sha256,observed_on,accuracy,license_note,allow_local,synthetic,category,verification_status,coverage_bounds,complete_coverage,infrastructure_types)
+            SELECT %s,%s,coalesce(max(version),0)+1,%s,%s,%s,%s,%s,true,%s,%s,%s,%s,%s,%s FROM reip.gis_layer WHERE dataset_version_id=%s AND name=%s
             RETURNING id,version
         """,
             (
@@ -583,16 +616,19 @@ def _write_layer(request: Request, version_id: UUID, body: LayerCommand) -> dict
                 body.synthetic,
                 body.category,
                 "geometry_validated" if body.synthetic else "requires_external_review",
+                list(body.coverage_bounds) if body.coverage_bounds else None,
+                body.complete_coverage,
+                sorted(declared | inferred),
                 version_id,
                 body.name,
             ),
         ).fetchone()
         conn.execute(
             """
-            INSERT INTO reip.gis_feature(layer_id,ordinal,label,source_row,geometry_kind,geometry_role,spatial_status,geometry_version,geom,original_geometry,cadastral_attributes)
+            INSERT INTO reip.gis_feature(layer_id,ordinal,label,source_row,geometry_kind,geometry_role,spatial_status,geometry_version,geom,original_geometry,cadastral_attributes,infrastructure_type)
             SELECT %s,ordinal,label,source_row,kind,role,CASE WHEN role='cadastral' THEN 'requires_verification' ELSE 'source_supplied' END,%s,
-              public.ST_SetSRID(public.ST_GeomFromGeoJSON(geometry),4326),geometry,cadastral
-            FROM jsonb_to_recordset(%s) r(ordinal integer,label text,source_row bigint,kind text,role text,geometry jsonb,cadastral jsonb)
+              public.ST_SetSRID(public.ST_GeomFromGeoJSON(geometry),4326),geometry,cadastral,infrastructure_type
+            FROM jsonb_to_recordset(%s) r(ordinal integer,label text,source_row bigint,kind text,role text,geometry jsonb,cadastral jsonb,infrastructure_type text)
         """,
             (layer["id"], layer["version"], Jsonb(entries)),
         )
@@ -652,7 +688,7 @@ def layer_features(
         rows = conn.execute(
             f"""
             WITH listing AS (SELECT * FROM reip.gis_listing WHERE dataset_version_id=%s AND {condition})
-            SELECT f.ordinal,f.label,f.source_row,f.geometry_kind,f.geometry_role,f.spatial_status,f.geometry_version,f.cadastral_attributes,
+            SELECT f.ordinal,f.label,f.source_row,f.geometry_kind,f.geometry_role,f.spatial_status,f.geometry_version,f.cadastral_attributes,f.infrastructure_type,
                 p.property_type,p.price,p.currency,p.area_m2,p.building_area_m2,p.land_area_m2,p.address,p.region,p.quality,
                 public.ST_AsGeoJSON(f.geom,9,0)::jsonb AS geometry,
                 CASE WHEN f.geometry_kind IN ('Polygon','MultiPolygon') THEN public.ST_Area(f.geom::public.geography) END AS geometry_area_m2
