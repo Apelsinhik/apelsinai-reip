@@ -2,15 +2,16 @@
 param(
     [ValidateSet('Start', 'Stop', 'Status')][string]$Action = 'Start',
     [string]$PgBin = (Join-Path $env:ProgramFiles 'PostgreSQL\16\bin'),
+    [ValidateSet('pg-local','pg-gis')][string]$ClusterName = 'pg-local',
     [ValidateRange(1024, 65535)][int]$Port = 55432,
     [ValidateRange(1024, 65535)][int]$FrontendPort = 5173
 )
 $ErrorActionPreference = 'Stop'
 $reipRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $reipData = Join-Path $reipRoot 'data'
-$reipCluster = Join-Path $reipData 'pg-local'
+$reipCluster = Join-Path $reipData $ClusterName
 $reipMarker = Join-Path $reipCluster '.reip-private-cluster'
-$reipEnvFile = Join-Path $reipRoot '.env'
+$reipEnvFile = if ($ClusterName -eq 'pg-gis') { Join-Path $reipData 'gis-runtime\active.env' } else { Join-Path $reipRoot '.env' }
 $reipPort = $Port
 $reipPgCtl = Join-Path $PgBin 'pg_ctl.exe'
 $reipInitDb = Join-Path $PgBin 'initdb.exe'
@@ -28,6 +29,9 @@ foreach ($reipManagedPath in $reipData, $reipCluster, $reipMarker, $reipEnvFile)
     }
 }
 $reipInitial = -not (Test-Path -LiteralPath $reipCluster)
+if ($reipInitial -and $ClusterName -eq 'pg-gis') {
+    throw 'Provision the dedicated GIS cluster before selecting it.'
+}
 if (-not $reipInitial) {
     if (-not (Test-Path -LiteralPath $reipMarker -PathType Leaf)) {
         throw "Refusing to use an unmarked cluster at $reipCluster"
@@ -73,7 +77,7 @@ if ($reipInitial) {
     }
 }
 
-$reipPgLog = Join-Path $reipData 'postgres.log'
+$reipPgLog = Join-Path $reipData $(if ($ClusterName -eq 'pg-gis') { 'postgres-gis.log' } else { 'postgres.log' })
 $reipPgOptions = "-h 127.0.0.1 -p $reipPort -c max_connections=24 -c shared_buffers=96MB"
 & $reipPgCtl -D $reipCluster -l $reipPgLog -o $reipPgOptions -w start
 if ($LASTEXITCODE -ne 0) { throw "Private PostgreSQL did not start. Inspect $reipPgLog" }

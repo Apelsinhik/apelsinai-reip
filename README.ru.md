@@ -24,7 +24,7 @@ REIP — настольная рабочая среда для локально�
 
 Локальный AI Engine, правила и гибрид с условным вызовом Qwen проверены на синтетических корпусах в отдельном исследовательском контуре. В испытании PHASE 05.1B правила подтвердили доказательствами 55 из 66 эталонных атрибутов. Гибрид подтвердил 59 атрибутов за 18 вызовов. Для подтверждения кандидатов предусмотрена ручная проверка. [Сравнительный отчёт](docs/05_ai_ml/Comparative-LLM-Benchmark-Report.md), [AI-архитектура](docs/05_ai_ml/Proposed-AI-Engine-Architecture.md).
 
-GIS, пространственный анализ, ML, Feature Engineering Studio и Mathematical Model Builder входят в дорожную карту. Авито и ЦИАН — целевые источники с зависимостью от подтверждённых прав доступа. Исторический импорт заблокирован до подтверждения прав на данные. [Дорожная карта](docs/00_project_management/Project-Roadmap.md), [бэклог](docs/00_project_management/Product-Backlog.md), [статус исторического источника](docs/04_data_governance/Historical-Dataset-Integration-Report.md).
+Кадастровая сверка, тематические карты, ML, Feature Engineering Studio и Mathematical Model Builder входят в дорожную карту. Авито и ЦИАН — целевые источники с зависимостью от подтверждённых прав доступа. Исторический импорт заблокирован до подтверждения прав на данные. [Дорожная карта](docs/00_project_management/Project-Roadmap.md), [бэклог](docs/00_project_management/Product-Backlog.md), [статус исторического источника](docs/04_data_governance/Historical-Dataset-Integration-Report.md).
 
 ## Документация
 
@@ -45,3 +45,7 @@ Product Owner принял PHASE 05.1B как исследовательский
 ## PHASE 06 · Квартиры, дома и участки
 
 Единый импорт принимает однородные и смешанные CSV. В реестре и аналитике можно выбрать тип объекта. Площадь земли хранится в м² с исходной единицей. Паспорт пользовательского файла фиксирует разрешение на локальную обработку. [Руководство](docs/07_release/Multi-Property-User-Guide.md) · [Модель](docs/04_data_governance/Universal-Real-Estate-Data-Model.md) · [Допуск](docs/04_data_governance/Real-Data-Import-Governance.md) · [Результаты и скриншоты](docs/07_release/Multi-Property-Implementation-Report.md).
+
+## GIS Studio · PHASE 07.0–07.1
+
+Локальная Research Edition показывает квартиры, жилые дома и участки из допущенной версии набора. Изолированный профиль PostgreSQL 16 и PostGIS отдаёт MapLibre ограниченный GeoJSON в пределах области. Точки объявлений и импортированные синтетические контуры сохраняют отдельное происхождение и статус проверки. Стиль и ресурсы карты поставляются локально. [Установка и восстановление](docs/07_release/PostGIS-Installation-and-Migration-Guide.md) · [Руководство](docs/07_release/GIS-User-Guide.md) · [Замеры и скриншоты](docs/07_release/Interactive-Property-Map-Report.md).

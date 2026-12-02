@@ -97,3 +97,4 @@ publication-staging/
 
 # Only deliberately authored, labelled synthetic CSV fixtures are tracked.
 !tests/fixtures/synthetic/*.csv
+!tests/fixtures/synthetic/phase07_overlay.geojson

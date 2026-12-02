@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 PropertyType = Literal["apartment", "residential_house", "land_parcel", "unknown"]
 AreaUnit = Literal["m2", "sotka", "ha"]
 KnownType = Literal["apartment", "residential_house", "land_parcel"]
-VERSION = "universal-v1"
+VERSION = "universal-v2"
 
 ALIASES = {
     "apartment": "apartment",

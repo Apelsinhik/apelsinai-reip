@@ -1,0 +1,7 @@
+source_listing_id;price;area;house_area;land_area;land_area_unit;property_type;currency;region;address;latitude;longitude;spatial_accuracy;coordinate_crs;coordinate_order;observed_at;description
+GIS-A;5100000;54;;;;apartment;RUB;Учебный округ;Синтетическая точка А;59,2001;30,2004;приблизительная;EPSG:4326;named_columns;2026-12-01;Синтетическая квартира с лоджией.
+GIS-H;9800000;;120;8;соток;residential_house;RUB;Учебный округ;Синтетическая точка Б;59,2006;30,2013;приблизительная;EPSG:4326;named_columns;2026-12-01;Вымышленный дом и участок.
+GIS-L;2400000;;;8;соток;land_parcel;RUB;Учебный округ;Синтетическая точка В;59,2003;30,2012;приблизительная;EPSG:4326;named_columns;2026-12-01;Синтетический участок. Кадастровый номер участка 00:99:0123456:8.
+GIS-N;5400000;50;;;;apartment;RUB;Учебный округ;;;;;EPSG:4326;;2026-12-02;Синтетическая запись без координат.
+GIS-S;5500000;49;;;;apartment;RUB;Учебный округ;;120;60;;EPSG:4326;;2026-12-02;Синтетическая проверка порядка.
+GIS-C;5700000;49;;;;apartment;RUB;Учебный округ;;59,2;30,2;;EPSG:3395;;2026-12-02;Синтетическая проверка неизвестной входной схемы.

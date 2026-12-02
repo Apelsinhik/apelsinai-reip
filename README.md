@@ -16,7 +16,7 @@ The product vision combines auditable ingestion, geospatial analysis, and eviden
 |---|---|
 | Implemented | Local service overview, synthetic CSV preview and column mapping, background import, dataset versions, listing registry, record details and provenance, data-quality reconciliation, market charts, and service diagnostics. |
 | Research / Experimental | CPU inference, rule-based extraction, conditional LLM routing, evidence verification, and synthetic benchmarks. Candidates require human review. The research components run independently of the application interface. |
-| Planned | Permissioned acquisition, GIS and spatial intelligence, machine learning, Feature Engineering Studio, and Mathematical Model Builder. Avito and Cian are target sources subject to authorized access. |
+| Planned | Permissioned acquisition, cadastral verification, thematic maps, machine learning, Feature Engineering Studio, and Mathematical Model Builder. Avito and Cian are target sources subject to authorized access. |
 | Blocked | Historical Dataset Integration requires confirmed access and processing rights. |
 | Accepted | Phase 05.1B as a research baseline and the Phase 05.1C Product Preview at the technical gate. |
 | Pending | Manual user acceptance and the project source license. The first release proposal is `v0.1.0-alpha.1`. The clean publication package has its own GitHub gate. |
@@ -167,3 +167,7 @@ Python and JavaScript package versions are recorded in [`backend/requirements.lo
 ## PHASE 06 multi-property preview
 
 The local workspace supports apartments, residential houses and land parcels from typed or mixed CSV files. The registry and market view use the selected property type. Land area is stored in square metres and can be entered in square metres, sotkas or hectares. Admitted user CSVs follow a separate local processing policy. [User guide](docs/07_release/Multi-Property-User-Guide.md) · [Data model](docs/04_data_governance/Universal-Real-Estate-Data-Model.md) · [Source admission](docs/04_data_governance/Real-Data-Import-Governance.md) · [Results and screenshots](docs/07_release/Multi-Property-Implementation-Report.md).
+
+## GIS Studio · PHASE 07.0–07.1
+
+The local Research Edition maps apartments, houses and land parcels from an admitted dataset. An isolated PostgreSQL 16 and PostGIS profile serves viewport-limited GeoJSON to MapLibre. Listing coordinates and imported synthetic contours retain separate provenance and verification statuses. The local map loads its own style and assets. [Installation and recovery](docs/07_release/PostGIS-Installation-and-Migration-Guide.md) · [GIS user guide](docs/07_release/GIS-User-Guide.md) · [Measurements and screenshots](docs/07_release/Interactive-Property-Map-Report.md).

@@ -172,3 +172,16 @@
 | GitHub Actions | Engineering checks выполняются на отправленном SHA. Прогон с локальной PostgreSQL и весами подтверждён в этом протоколе. |
 
 [Результаты и фактические скриншоты](../07_release/Multi-Property-Implementation-Report.md).
+
+## PHASE 06.2H и 07.0–07.1 · 3 декабря 2026 года
+
+| Проверка | Результат |
+|---|---|
+| Existing Regression и GIS integration | 86 passed. Включены 5 проверок PostGIS, геометрии, версий, API, bbox, курсора, отзыва и обычного режима без PostGIS. |
+| Подготовка и повтор миграции | PostGIS 3.7.0 в двух изолированных базах. Повторное применение не добавило миграций. GiST подтверждён планом запроса. |
+| Backup & Recovery | До миграции 8 версий / 1 239 строк, 10,482 с на восстановление. После миграции 13 версий / 12 352 строки, 17,808 с. Сверены данные GIS-таблиц, версии API и контрольные суммы. Потеря 0 строк. |
+| Vite, TypeScript, Ruff | Production build и typecheck прошли. Ленивый GIS-блок вызвал предупреждение о размере. Ruff check и format прошли. |
+| Microsoft Edge Playwright | 5 passed, 39,3 с. Фактическая карта WebGL2, кластер, фильтр, popup, карточка, GeoJSON и отсутствие внешних запросов. Исходные тесты AI/импорта/E5/универсальной модели прошли. |
+| GIS performance | [Замеры 100, 1 000, 10 000 точек](../07_release/Interactive-Property-Map-Report.md). |
+| GitHub Actions | [Проверенные запуски исходных SHA и диагностический отчёт](../07_release/CI-and-Diagnostic-Hardening-Report.md). Exact-SHA проверка новой ветки выполняется на GitHub после публикации. |
+| Manual UAT | Открыта. [Руководство проверки](../07_release/GIS-User-Guide.md). |

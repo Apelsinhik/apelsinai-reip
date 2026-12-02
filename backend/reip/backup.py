@@ -46,6 +46,10 @@ KEYS = {
     "ai_evidence": ("candidate_id", "start_offset", "end_offset"),
     "semantic_index": ("dataset_version_id",),
     "semantic_vector": ("dataset_version_id", "source_row"),
+    "gis_migration": ("name",),
+    "gis_projection": ("dataset_version_id",),
+    "gis_listing": ("dataset_version_id", "source_row"),
+    "gis_feature": ("layer_id", "ordinal"),
 }
 TABLES = (*db._TABLES, "schema_migration")
 
@@ -59,8 +63,11 @@ def _pg(executable: str, *arguments: str, password: str | None = None) -> None:
     if password:
         env["PGPASSWORD"] = password
     env["PGCONNECT_TIMEOUT"] = "3"
+    gis_bin = DATA / "gis-runtime" / "pgsql" / "bin"
+    binary_dir = gis_bin if (gis_bin / "postgres.exe").is_file() else PG_BIN
+    _validate_ancestors(binary_dir)
     result = subprocess.run(
-        [str(PG_BIN / f"{executable}.exe"), *map(str, arguments)],
+        [str(binary_dir / f"{executable}.exe"), *map(str, arguments)],
         check=False,
         env=env,
         stdin=subprocess.DEVNULL,
@@ -206,11 +213,20 @@ def create() -> dict:
         raise RuntimeError("Backup requires the dedicated REIP data directory")
     if settings.database_url is None:
         raise RuntimeError("The dedicated database is required")
-    port = conninfo_to_dict(settings.database_url.get_secret_value()).get("port")
-    if port not in {"55432", "55436"}:
+    settings_url = settings.database_url.get_secret_value()
+    options = conninfo_to_dict(settings_url)
+    port = options.get("port")
+    if (
+        port not in {"55432", "55436", "55437"}
+        or options.get("host") != "127.0.0.1"
+        or options.get("dbname") != "reip"
+    ):
         raise RuntimeError("Backup requires a dedicated local cluster")
-    items, password = _settings(port)
-    url = make_conninfo(**items[0])
+    if port == "55437" and options.get("user") == "reip_gis_app":
+        url, role, password = settings_url, options["user"], options["password"]
+    else:
+        items, password = _settings(port)
+        url, role = make_conninfo(**items[0]), items[0]["user"]
     store = ArtifactStore(DATA)
     _validate_ancestors(BACKUPS)
     BACKUPS.mkdir(exist_ok=True)
@@ -220,10 +236,12 @@ def create() -> dict:
     stage.mkdir()
     try:
         with store._exclusive(), db.connect(url) as conn:
+            postgis = db.spatial_ready(conn)
+            snapshot_tables = TABLES + db.GIS_TABLES if postgis else TABLES
             conn.execute("SET LOCAL lock_timeout = '3s'")
             conn.execute(
                 sql.SQL("LOCK TABLE {} IN SHARE MODE").format(
-                    sql.SQL(", ").join(map(_table, TABLES))
+                    sql.SQL(", ").join(map(_table, snapshot_tables))
                 )
             )
             captured = datetime.now(UTC)
@@ -241,7 +259,7 @@ def create() -> dict:
                 "-p",
                 port,
                 "-U",
-                "reip_app",
+                role,
                 "-d",
                 "reip",
                 "--schema=reip",
@@ -252,7 +270,7 @@ def create() -> dict:
                 archive,
                 password=password,
             )
-            tables = _snapshot_stats(conn)
+            tables = _snapshot_stats(conn, snapshot_tables)
             for item in [*manifest, *inputs]:
                 _copy_verified(DATA, stage, item)
         digest, size = _fingerprint(archive)
@@ -274,6 +292,7 @@ def create() -> dict:
                 "edition": "research",
                 "frontend_origins": list(settings.frontend_origins),
                 "data_dir": "data",
+                "postgis": postgis,
             },
         }
         payload = json.dumps(snapshot, ensure_ascii=True, allow_nan=False).encode(
@@ -386,6 +405,11 @@ def restore(identity: UUID) -> dict:
                 )
             )
             conn.execute("CREATE DATABASE reip_recovery OWNER reip_recovery")
+        if snapshot["configuration"].get("postgis"):
+            with psycopg.connect(
+                make_conninfo(admin, dbname="reip_recovery"), autocommit=True
+            ) as conn:
+                conn.execute("CREATE EXTENSION postgis")
         _pg(
             "pg_restore",
             "-w",
@@ -417,7 +441,7 @@ def restore(identity: UUID) -> dict:
             tables = tuple(snapshot["tables"])
             if (
                 not tables
-                or not set(tables) <= set(TABLES)
+                or not set(tables) <= set(TABLES + db.GIS_TABLES)
                 or "schema_migration" not in tables
             ):
                 raise StorageError("Unexpected PostgreSQL tables in snapshot")

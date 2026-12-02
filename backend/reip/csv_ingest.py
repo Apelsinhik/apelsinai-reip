@@ -21,6 +21,7 @@ from typing import Any
 import polars as pl
 
 from . import property_model as domain
+from .gis_geometry import coordinate_status
 from .property_catalogue import FIELDS_BY_TYPE, cadastral_mentions, structured_value
 
 MAX_BYTES = 16 * 1024**2
@@ -82,6 +83,8 @@ UNIVERSAL_ALIASES = {
     "locality": ("locality", "city", "населённый_пункт", "город"),
     "address": ("address", "адрес"),
     "spatial_accuracy": ("spatial_accuracy", "точность_координат"),
+    "coordinate_crs": ("coordinate_crs", "crs", "система_координат"),
+    "coordinate_order": ("coordinate_order", "порядок_координат"),
     "source_url": ("source_url", "listing_url", "url"),
     "house_area": ("house_area", "building_area", "площадь_дома"),
     "living_area": ("living_area", "жилая_площадь"),
@@ -553,7 +556,21 @@ def _universal_properties(raw, values, issues, mapping, profile) -> dict:
             )
             for item in matching:
                 item.update(status="review_required", conflict="competing_numbers")
-    spatial = domain.record_spatial(values, raw, mapping)
+    status = coordinate_status(
+        values["latitude"],
+        values["longitude"],
+        mapped("latitude"),
+        mapped("longitude"),
+        mapped("coordinate_crs"),
+        mapped("coordinate_order"),
+    )
+    spatial = (
+        domain.record_spatial(values, raw, mapping)
+        if status == "listing_reported"
+        else None
+    )
+    if status in {"suspected_swap", "unknown_crs", "unsupported_order"}:
+        issues.append(_issue(status, None, "warning"))
     if spatial is None and any(
         values[key] is not None for key in ("latitude", "longitude")
     ):
@@ -569,6 +586,7 @@ def _universal_properties(raw, values, issues, mapping, profile) -> dict:
         "attributes": details,
         "cadastral": references,
         "spatial": spatial,
+        "spatial_status": status,
     }
 
 

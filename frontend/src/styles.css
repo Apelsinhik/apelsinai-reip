@@ -836,6 +836,65 @@ progress {
   overflow: hidden;
 }
 
+.gis-toolbar,
+.gis-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.gis-toolbar {
+  margin: 12px 0;
+}
+.gis-toolbar span,
+.gis-legend {
+  color: var(--muted);
+  font-size: 14px;
+}
+.gis-map {
+  height: clamp(345px, 57vh, 680px);
+  width: 100%;
+  border: 1px solid #c8d4ce;
+  border-radius: 10px;
+  background: #e9edeb;
+  overflow: hidden;
+}
+.gis-legend {
+  list-style: none;
+  padding: 0;
+}
+.gis-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.gis-legend li span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.gis-cluster {
+  border: 2px solid white;
+  border-radius: 50%;
+  min-width: 34px;
+  height: 34px;
+  background: #344d44;
+  color: white;
+  cursor: pointer;
+  font-weight: 700;
+}
+.gis-cluster:focus-visible {
+  outline: 3px solid var(--focus);
+}
+.gis-layer-form {
+  margin: 16px 0;
+}
+.gis-layer-list,
+.gis-feature-list {
+  display: grid;
+  gap: 8px;
+}
+
 @media (max-width: 1020px) {
   .chart-grid {
     grid-template-columns: minmax(0, 1fr);

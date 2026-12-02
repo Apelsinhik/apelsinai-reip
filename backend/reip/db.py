@@ -24,6 +24,13 @@ Connection = psycopg.Connection[Row]
 
 _MIGRATION_DIR = Path(__file__).with_name("migrations")
 _MIGRATION_LOCK = 82450400
+GIS_TABLES = (
+    "gis_migration",
+    "gis_projection",
+    "gis_listing",
+    "gis_layer",
+    "gis_feature",
+)
 _TABLES = (
     "data_source",
     "source_permission",
@@ -113,7 +120,47 @@ def migrate(url: str) -> list[str]:
                 (name, digest),
             )
             applied.append(name)
+        if conn.execute(
+            "SELECT 1 FROM pg_extension WHERE extname='postgis'"
+        ).fetchone():
+            applied.extend(_migrate_gis(conn))
     return applied
+
+
+def _migrate_gis(conn: Connection) -> list[str]:
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS reip.gis_migration (
+            name text PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now()
+        )
+    """)
+    recorded = {
+        row["name"]: row["sha256"]
+        for row in conn.execute("SELECT name,sha256 FROM reip.gis_migration")
+    }
+    pending = []
+    for path in sorted((_MIGRATION_DIR / "postgis").glob("[0-9][0-9][0-9][0-9]_*.sql")):
+        source = path.read_text(encoding="utf-8")
+        digest = hashlib.sha256(source.encode()).hexdigest()
+        if path.name in recorded:
+            if recorded.pop(path.name) != digest:
+                raise RuntimeError("GIS migration checksum mismatch")
+            continue
+        conn.execute(source)
+        conn.execute(
+            "INSERT INTO reip.gis_migration(name,sha256) VALUES (%s,%s)",
+            (path.name, digest),
+        )
+        pending.append("postgis/" + path.name)
+    if recorded:
+        raise RuntimeError("Unknown GIS migration")
+    return pending
+
+
+def spatial_ready(conn: Connection) -> bool:
+    return conn.execute("""
+        SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname='postgis')
+            AND to_regclass('reip.gis_feature') IS NOT NULL AS ready
+    """).fetchone()["ready"]
 
 
 def check_database(url: str) -> bool:

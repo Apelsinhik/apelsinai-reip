@@ -2,6 +2,8 @@ name: Engineering checks
 
 on:
   push:
+    branches: ['**']
+    tags: ['**']
   pull_request:
 
 permissions:
@@ -29,7 +31,7 @@ jobs:
       - run: python -m pip check
       - run: python -m ruff check backend tests scripts
       - run: python -m ruff format --check backend tests scripts
-      - run: python -m pytest -q
+      - run: python -m pytest -q --tb=short
       - run: npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
       - run: npm --prefix frontend run format:check
       - run: npm --prefix frontend run build

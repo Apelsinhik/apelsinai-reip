@@ -72,7 +72,7 @@
 | AUD-009 | Should | Переориентировать Overview на задачи аналитика. |
 | AUD-010 | Should | Актуализировать статусы и инструкции после публикации. |
 
-Будущие функции включают GIS Studio, кадастровое сопоставление, адресную нормализацию и паспорта объектов. Feature Engineering Studio, Mathematical Model Builder, Semantic Search и Hybrid Computing планируются отдельными поставками. [Требования к GIS](../03_architecture/Future-GIS-and-Cadastral-Architecture.md), [видение](Product-Vision.md).
+Будущие функции включают кадастровое сопоставление, адресную нормализацию и паспорта объектов. Feature Engineering Studio, Mathematical Model Builder, Semantic Search и Hybrid Computing планируются отдельными поставками. [Требования к GIS](../03_architecture/Future-GIS-and-Cadastral-Architecture.md), [видение](Product-Vision.md).
 
 ## После PHASE 05.4
 
@@ -99,3 +99,14 @@
 | Product AI Quality Acceptance | Получить разрешённый отложенный реальный корпус и независимую человеческую разметку. |
 
 [Прослеживаемость](../02_requirements/RTM.md).
+
+## PHASE 06.2H и 07.0–07.1
+
+| Работа | Состояние |
+|---|---|
+| Изолированный PostGIS, проверки доступа и локальная карта с синтетическим слоем | Реализовано. Ручная приёмка остаётся открытой. FR-07-001, срез FR-07-002/004. |
+| Общий пароль исходных рабочей и тестовой ролей | Инцидент подтверждён. Для исходных баз требуется отдельно согласованная ротация. RISK-23. |
+| Кадастровая проверка и контуры | План 07.3, ожидается допущенный источник и одобрение сценария. FR-07-005. |
+| Плотность и тематическая стоимость | План 07.4, ожидаются утверждение порогов, тестовый корпус и контроль раскрытия. FR-07-004. |
+
+[GIS Studio](../07_release/Interactive-Property-Map-Report.md) · [Кадастровый план](../07_release/Cadastral-Integration-Plan.md) · [Heatmap Studio](../07_release/Heatmap-Studio-Plan.md).

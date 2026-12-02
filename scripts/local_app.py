@@ -27,7 +27,10 @@ DATA = ROOT / "data"
 RUNTIME = DATA / "local-app"
 STATE = RUNTIME / "state.json"
 ENV_FILE = ROOT / ".env"
-PG_PORT, API_PORT, UI_PORT = 55436, 8001, 5174
+GIS_PROFILE = DATA / "gis-runtime" / "active.env"
+GIS_BIN = DATA / "gis-runtime" / "pgsql" / "bin"
+GIS = GIS_PROFILE.is_file()
+PG_PORT, API_PORT, UI_PORT = (55437 if GIS else 55436), 8001, 5174
 API = f"http://127.0.0.1:{API_PORT}"
 UI = f"http://127.0.0.1:{UI_PORT}"
 OPENER = build_opener(ProxyHandler({}))
@@ -39,6 +42,8 @@ def _check_paths() -> None:
         RUNTIME,
         STATE,
         ENV_FILE,
+        GIS_PROFILE,
+        GIS_BIN,
         *(
             RUNTIME / name
             for name in (
@@ -78,10 +83,10 @@ def _operation():
 
 
 def _environment() -> dict[str, str]:
-    local = dotenv_values(ENV_FILE, interpolate=False)
-    for key, database in (
-        ("REIP_DATABASE_URL", "reip"),
-        ("REIP_TEST_DATABASE_URL", "reip_test"),
+    local = dotenv_values(GIS_PROFILE if GIS else ENV_FILE, interpolate=False)
+    for key, database, role in (
+        ("REIP_DATABASE_URL", "reip", "reip_gis_app" if GIS else "reip_app"),
+        ("REIP_TEST_DATABASE_URL", "reip_test", "reip_gis_test" if GIS else "reip_app"),
     ):
         try:
             options = conninfo_to_dict(local.get(key) or "")
@@ -93,7 +98,7 @@ def _environment() -> dict[str, str]:
             set(options) != {"host", "port", "user", "password", "dbname"}
             or options.get("host") != "127.0.0.1"
             or options.get("port") != str(PG_PORT)
-            or options.get("user") != "reip_app"
+            or options.get("user") != role
             or options.get("dbname") != database
             or not options.get("password")
         ):
@@ -123,6 +128,8 @@ def _postgres(action: str) -> bool:
         "-FrontendPort",
         str(UI_PORT),
     ]
+    if GIS:
+        command.extend(["-PgBin", str(GIS_BIN), "-ClusterName", "pg-gis"])
     # pg_ctl can leave an inherited Windows pipe open in the database child.
     with (RUNTIME / "pg-control.log").open("ab") as log:
         result = subprocess.run(

@@ -22,6 +22,7 @@ from .ai import AIWorker
 from .ai import router as ai_router
 from .config import Settings, is_local_authority
 from .db import check_database
+from .gis import router as gis_router
 from .imports import ImportWorker
 from .imports import router as import_router
 from .research import router as research_router
@@ -284,6 +285,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(research_router)
     app.include_router(ai_router)
     app.include_router(semantic_router)
+    app.include_router(gis_router)
     return app
 
 

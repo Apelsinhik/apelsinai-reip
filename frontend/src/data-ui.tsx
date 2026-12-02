@@ -43,6 +43,16 @@ export function useApi<T>(
 }
 
 const errorMessages: Record<string, string> = {
+  postgis_required:
+    "GIS требует PostGIS и миграцию пространственной схемы. Реестр доступен отдельно.",
+  gis_source_not_permitted:
+    "Допуск версии к пространственной операции отсутствует.",
+  gis_invalid_topology:
+    "Слой содержит пустую или топологически некорректную геометрию.",
+  gis_duplicate_geometry: "В слое есть повторяющаяся геометрия.",
+  gis_layer_too_large:
+    "Файл вместе с паспортом слоя должен помещаться в 1 МиБ.",
+  invalid_bbox: "Область карты задана неверно. Укажите границы WGS84.",
   embedding_unavailable: "Локальная модель E5 или её CPU runtime недоступны.",
   embedding_busy:
     "Идёт ещё одна тяжёлая операция. Повторите запрос после её завершения.",

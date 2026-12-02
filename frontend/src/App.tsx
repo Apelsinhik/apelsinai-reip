@@ -14,6 +14,7 @@ import Registry from "./Registry";
 import SemanticSearch from "./SemanticSearch";
 
 const MarketAnalytics = lazy(() => import("./MarketAnalytics"));
+const GisStudio = lazy(() => import("./GisStudio"));
 
 const routes = {
   overview: "/research/overview",
@@ -24,6 +25,7 @@ const routes = {
   semantic: "/research/semantic",
   quality: "/research/quality",
   analytics: "/research/analytics",
+  gis: "/research/gis",
   settings: "/research/admin/access",
 } as const;
 
@@ -72,6 +74,12 @@ const pages: Record<Page, { title: string; intro: string; icon: IconName }> = {
     intro: "Показатели рынка по выбранной версии набора данных.",
     icon: "analytics",
   },
+  gis: {
+    title: "GIS Studio — Карта недвижимости",
+    intro:
+      "Объявления и допущенные слои выбранной версии. Координаты показаны в WGS84.",
+    icon: "analytics",
+  },
   settings: {
     title: "Настройки",
     intro: "Диагностика сервисов локальной исследовательской среды.",
@@ -80,7 +88,7 @@ const pages: Record<Page, { title: string; intro: string; icon: IconName }> = {
 };
 
 const groups: { title: string; items: Page[] }[] = [
-  { title: "Рабочая область", items: ["overview", "analytics"] },
+  { title: "Рабочая область", items: ["overview", "analytics", "gis"] },
   {
     title: "Данные",
     items: ["sources", "datasets", "listings", "quality", "ai", "semantic"],
@@ -441,6 +449,7 @@ export default function App() {
       {(page === "listings" ||
         page === "quality" ||
         page === "analytics" ||
+        page === "gis" ||
         page === "ai" ||
         page === "semantic") && (
         <VersionScope mode="scoped">
@@ -449,6 +458,22 @@ export default function App() {
             if (page === "listings")
               return <Registry key={version} version={version} />;
             if (page === "quality") return <DataQuality version={version} />;
+            if (page === "gis")
+              return (
+                <Suspense
+                  fallback={
+                    <p className="notice" role="status">
+                      Загружаем карту…
+                    </p>
+                  }
+                >
+                  <GisStudio
+                    key={version}
+                    version={version}
+                    synthetic={dataset.dataset_class === "synthetic"}
+                  />
+                </Suspense>
+              );
             if (page === "semantic")
               return dataset.dataset_class !== "historical" ? (
                 <SemanticSearch key={version} version={version} />

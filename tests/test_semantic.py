@@ -9,6 +9,7 @@ import pytest
 from dotenv import dotenv_values
 from fastapi.testclient import TestClient
 from psycopg.conninfo import conninfo_to_dict
+from pydantic import SecretStr
 
 from backend.reip import db, semantic
 from backend.reip.config import PROJECT_ROOT, Settings
@@ -126,7 +127,7 @@ def workspace(tmp_path: Path):
             sleep(0.05)
         else:
             pytest.fail("Seed import did not commit")
-        yield client, url, job["dataset_version_id"]
+        yield client, SecretStr(url), job["dataset_version_id"]
 
 
 def test_index_retrieval_filters_staleness_and_permissions(workspace, monkeypatch):
@@ -198,7 +199,7 @@ def test_index_retrieval_filters_staleness_and_permissions(workspace, monkeypatc
         ).status_code
         == 404
     )
-    with db.connect(url) as conn:
+    with db.connect(url.get_secret_value()) as conn:
         conn.execute(
             "UPDATE reip.semantic_vector SET text_sha256=%s WHERE dataset_version_id=%s AND source_row=2",
             ("0" * 64, version),
@@ -212,7 +213,7 @@ def test_index_retrieval_filters_staleness_and_permissions(workspace, monkeypatc
     reindexed = client.post(path + "/index").json()["measurements"]
     assert reindexed["encoded"] == 1 and reindexed["reused"] == 2
     assert calls[-1] == ("passage", 1)
-    with db.connect(url) as conn:
+    with db.connect(url.get_secret_value()) as conn:
         conn.execute(
             "UPDATE reip.source_permission SET revoked_at=now() WHERE id=(SELECT permission_id FROM reip.dataset_version WHERE id=%s)",
             (version,),

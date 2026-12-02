@@ -1,0 +1,20 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "label": "Синтетический контур участка", "source_row": 3, "role": "parcel" },
+      "geometry": { "type": "Polygon", "coordinates": [[[30.2009,59.20015],[30.20165,59.20015],[30.20165,59.20045],[30.2009,59.20045],[30.2009,59.20015]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "label": "Синтетические зоны схемы", "role": "reference" },
+      "geometry": { "type": "MultiPolygon", "coordinates": [[[[30.1998,59.2003],[30.20005,59.2003],[30.20005,59.20054],[30.1998,59.20054],[30.1998,59.2003]]],[[[30.20012,59.20052],[30.20033,59.20052],[30.20033,59.20071],[30.20012,59.20071],[30.20012,59.20052]]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "label": "Синтетический ориентир", "role": "reference" },
+      "geometry": { "type": "Point", "coordinates": [30.20076,59.20067] }
+    }
+  ]
+}

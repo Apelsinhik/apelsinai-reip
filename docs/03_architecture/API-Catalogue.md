@@ -89,3 +89,17 @@ API-представление задания в Research включает `job_
 | `POST /datasets/{version}/semantic/search` | Добавлены строгие фильтры `property_type`, `area_unit`, `currency`. |
 
 [Аналитическая модель](../04_data_governance/Universal-Real-Estate-Data-Model.md).
+
+## Пространственный API v1
+
+Префикс `/api/v1/research/gis/v1`. Возвращает JSON GeoJSON FeatureCollection с метаданными выдачи. Пространственные фильтры получают WGS84 и `bbox=west,south,east,north` без перехода через антимеридиан. Цена, валюта и площади имеют ту же семантику, что реестр. `min_area/max_area` требуют конкретный тип. Площадь здания и земли задаются отдельными диапазонами в м².
+
+| Операция | Контракт |
+|---|---|
+| GET `/status` | Доступность пространственной миграции, SRID, лимит пространственной версии и выдачи. |
+| GET `/datasets/{version_id}/features` | Точки с `property_type`, `accuracy`, `quality`, `region`, `currency`, `geometry_type`, диапазонами цены и площадей. `limit` от 1 до 500 и `after_row`. Ответ включает `matching`, `unmapped`, `in_view`, `displayed` и `next_after_row`. |
+| GET `/datasets/{version_id}/layers` | Метаданные версий слоёв и допуска. |
+| POST `/datasets/{version_id}/layers` | Только синтетическая версия набора. `document` содержит FeatureCollection. Обязательны `name`, `source_reference`, `license_note`, `accuracy`, `synthetic: true` и `allow_local: true`. `observed_on` опционально. Допускаются Point, Polygon и MultiPolygon. Предел приёма 1 МиБ, 250 геометрий, 24 000 позиций и 32 версии слоёв на набор. |
+| GET `/datasets/{version_id}/layers/{layer_id}/features` | Пересечение с bbox. Фильтры объявлений действуют на связанные геометрии. Самостоятельные справочные геометрии учитывают bbox и собственный тип геометрии. Для полигона `geometry_area_m2` вычисляется геодезически. |
+
+Проверяется действующий допуск набора. Отзыв и запрещённый класс дают 403, отсутствие PostGIS даёт 503, ошибка геометрии или диапазона даёт 422, слишком большой документ даёт 413, версия свыше 10 000 строк даёт 409. Обычные конечные точки реестра работают независимо. Формат ошибок следует общему контракту API.

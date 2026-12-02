@@ -110,3 +110,16 @@
 | `listing_id`, `listing_version_id`, `source_listing_id` | Идентификаторы объявления, наблюдения и входной строки источника. |
 
 [Полная модель](Universal-Real-Estate-Data-Model.md) · [Допуск](Real-Data-Import-Governance.md).
+
+## Пространственные поля PHASE 07
+
+| Поле | Содержание и происхождение |
+|---|---|
+| `coordinate_crs`, `coordinate_order` | Декларации CSV исходной версии. Для преемственности незаданный CRS трактуется согласно контракту импорта WGS84. Сырой ввод хранится отдельно. |
+| `geom` | EPSG:4326. GeoJSON получает [долгота, широта]. Точки объявления и геометрия утверждаемого слоя имеют разные источники. |
+| `spatial_status` | Для строки `listing_reported`, `missing`, `invalid`, `suspected_swap`, `unknown_crs`, `unsupported_order`. Для слоя `source_supplied` или `requires_verification`. |
+| `geometry_role` | `reference`, `approximate_location`, `building`, `parcel`, `cadastral` в слое. Подтверждённое местоположение объекта требует отдельного доказательства. |
+| `geometry_version`, `source_sha256` | Версия производной геометрии и контрольная сумма исходного файла набора либо канонического документа слоя. |
+| `source_reference`, `accuracy`, `observed_at`, `observed_on`, `license_note`, `allow_local`, `synthetic` | Источник, заявленная точность и дата, основание и признаки допуска. Для слоя дата опциональна. |
+| `geometry_area_m2` | Площадь Polygon или MultiPolygon на spheroid PostGIS в м². Площади здания или участка из объявления имеют отдельные поля. |
+| `source_row` | При явном связывании контура номер строки той же версии. Совпадение координат само по себе не создаёт связи. |

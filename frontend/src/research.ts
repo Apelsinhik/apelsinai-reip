@@ -18,6 +18,8 @@ export const fieldLabels = {
   locality: "Населённый пункт",
   address: "Адрес",
   spatial_accuracy: "Точность геопривязки",
+  coordinate_crs: "Система координат",
+  coordinate_order: "Порядок координат",
   source_url: "URL источника",
   house_area: "Площадь дома, м²",
   living_area: "Жилая площадь, м²",

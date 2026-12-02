@@ -28,6 +28,8 @@
 | PHASE 05.3 | ACCEPTED AS ENGINEERING BASELINE. [Hardening](../07_release/AI-Hardening-Report.md). |
 | PHASE 05.4 | ACCEPTED AS ENGINEERING BASELINE. [Benchmark](../05_ai_ml/Embedding-Benchmark-Report.md). |
 | PHASE 06.0–06.2 | Инженерная реализация на отдельной ветке. Контрольные проверки и ограничения зафиксированы в отчёте. [Модель](../04_data_governance/Universal-Real-Estate-Data-Model.md). |
+| PHASE 06.2H | Исходные запуски GitHub Actions подтверждены. Ротация исходного общего пароля остаётся открытой. [Отчёт](../07_release/CI-and-Diagnostic-Hardening-Report.md). |
+| PHASE 07.0–07.1 | Локальный GIS-срез реализован. Приёмка Product Owner и ручная UAT открыты. [Карта и замеры](../07_release/Interactive-Property-Map-Report.md). |
 | Product AI Enrichment | No-Go для эксплуатации. Требуются независимая разметка и допущенный реальный эталон. |
 | Historical Dataset Integration | Blocked. Требуется подтверждённый допуск к историческому релизу. |
 | Manual UAT | Open. Часть ручных сценариев выполнена по информации Product Owner. |
