@@ -163,3 +163,7 @@ The preview is designed for local operation over loopback. It uses synthetic inp
 Python and JavaScript package versions are recorded in [`backend/requirements.lock`](backend/requirements.lock) and [`frontend/package-lock.json`](frontend/package-lock.json). Core packages include FastAPI, Pydantic, DuckDB, Polars, React and Vite under MIT, ECharts, TypeScript and Playwright under Apache 2.0, and Psycopg under LGPL 3.0 only. The package distributions carry their own license notices. The experimental model and runtime sources and applicable licenses are identified in the [model manifest](docs/05_ai_ml/Model-Manifest.md). A public source license for REIP is pending Product Owner approval.
 
 [Proposed release notes](docs/07_release/Proposed-Release-Notes.md) · [Project decisions](docs/00_project_management/Decision-Log.md) · [Requirements traceability](docs/02_requirements/RTM.md)
+
+## PHASE 06 multi-property preview
+
+The local workspace supports apartments, residential houses and land parcels from typed or mixed CSV files. The registry and market view use the selected property type. Land area is stored in square metres and can be entered in square metres, sotkas or hectares. Admitted user CSVs follow a separate local processing policy. [User guide](docs/07_release/Multi-Property-User-Guide.md) · [Data model](docs/04_data_governance/Universal-Real-Estate-Data-Model.md) · [Source admission](docs/04_data_governance/Real-Data-Import-Governance.md) · [Results and screenshots](docs/07_release/Multi-Property-Implementation-Report.md).

@@ -53,13 +53,13 @@ const pages: Record<Page, { title: string; intro: string; icon: IconName }> = {
   ai: {
     title: "AI Enrichment",
     intro:
-      "Извлечение признаков квартир из синтетических описаний и ручная проверка доказательств.",
+      "Извлечение характеристик квартир, домов и участков с ручной проверкой доказательств.",
     icon: "registry",
   },
   semantic: {
     title: "Семантический поиск",
     intro:
-      "Поиск по описаниям синтетических объявлений, сходству и строгим фильтрам.",
+      "Локальный поиск по описаниям, типу недвижимости и структурированным фильтрам.",
     icon: "registry",
   },
   quality: {
@@ -450,19 +450,20 @@ export default function App() {
               return <Registry key={version} version={version} />;
             if (page === "quality") return <DataQuality version={version} />;
             if (page === "semantic")
-              return dataset.dataset_class === "synthetic" ? (
+              return dataset.dataset_class !== "historical" ? (
                 <SemanticSearch key={version} version={version} />
               ) : (
                 <p className="notice">
-                  Поиск доступен для синтетических наборов.
+                  Поиск доступен для наборов с допуском к локальной обработке.
                 </p>
               );
             if (page === "ai")
-              return dataset.dataset_class === "synthetic" ? (
+              return dataset.dataset_class !== "historical" ? (
                 <AIEnrichment key={version} version={version} />
               ) : (
                 <p className="notice">
-                  AI Enrichment доступен для синтетических наборов.
+                  AI Enrichment доступен для наборов с допуском к локальной
+                  обработке.
                 </p>
               );
             return (

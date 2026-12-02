@@ -10,7 +10,8 @@ import {
   type Value,
 } from "./ai-api";
 import { DataView, ErrorNotice, Panel, useApi } from "./data-ui";
-import { research } from "./research";
+import { fieldLabel, valueLabel } from "./property-ui";
+import { propertyLabels, research } from "./research";
 
 const labels: Record<string, string> = {
   elevator: "Лифт",
@@ -23,6 +24,10 @@ const labels: Record<string, string> = {
   bathroom: "Санузел",
   layout: "Планировка",
   transport: "Транспорт",
+  land_electricity: "Электроснабжение участка",
+  land_gas: "Газоснабжение участка",
+  land_water: "Водоснабжение участка",
+  land_sewer: "Канализация участка",
 };
 
 const localized: Record<string, string> = {
@@ -57,7 +62,7 @@ const localized: Record<string, string> = {
   description_too_long_for_model:
     "Описание превышает лимит Qwen. Использованы правила.",
   no_description: "У записи нет описания. Анализ пропущен.",
-  unsupported_property_type: "Экспериментальный каталог доступен для квартир.",
+  unsupported_property_type: "Для этой записи тип недвижимости не определён.",
   record_not_accepted: "Запись исключена из обработки по статусу качества.",
   description_too_long: "Описание превышает лимит прототипа.",
   contradictory_values_in_text: "В описании есть конкурирующие значения.",
@@ -174,8 +179,8 @@ function CandidateCard({
     <article className="ai-candidate">
       <div className="ai-candidate-heading">
         <h3>
-          {labels[candidate.attribute]} ·{" "}
-          {valueText(candidate.normalized_value)}
+          {labels[candidate.attribute] ?? fieldLabel(candidate.attribute)} ·{" "}
+          {valueLabel(valueText(candidate.normalized_value))}
         </h3>
         <span
           className={
@@ -363,7 +368,11 @@ function Result({
   return (
     <Panel
       title={"Результаты · строка " + target.source_row}
-      action={<span className="tag">{localized[target.status]}</span>}
+      action={
+        <span className="tag">
+          {propertyLabels[target.property_type]} · {localized[target.status]}
+        </span>
+      }
     >
       {target.error_code && (
         <p className="notice" role="status">
@@ -383,7 +392,7 @@ function Result({
         <p className="panel-description">
           Не определено:{" "}
           {target.missing_attributes
-            .map((name) => labels[name] ?? name)
+            .map((name) => labels[name] ?? fieldLabel(name))
             .join(", ")}
           .
         </p>
@@ -698,7 +707,8 @@ function ReviewedAttributes({ runId, row }: { runId: string; row: number }) {
           <ul>
             {reviewed.map(({ item, review }) => (
               <li key={item.id}>
-                {labels[item.attribute]} · {valueText(review.reviewed_value)} ·{" "}
+                {labels[item.attribute] ?? fieldLabel(item.attribute)} ·{" "}
+                {valueText(review.reviewed_value)} ·{" "}
                 {localized[review.decision]}
               </li>
             ))}

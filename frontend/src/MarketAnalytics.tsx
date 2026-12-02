@@ -1,10 +1,17 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { init, use } from "echarts/core";
 import { BarChart } from "echarts/charts";
 import { GridComponent, TooltipComponent } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 import { DataTable, DataView, Metrics, Panel, useApi } from "./data-ui";
-import { currency, number, research, type Bin } from "./research";
+import { fieldLabel, PropertyFilter, valueLabel } from "./property-ui";
+import {
+  number,
+  offerPrice,
+  research,
+  type Bin,
+  type PropertyType,
+} from "./research";
 
 use([BarChart, GridComponent, TooltipComponent, CanvasRenderer]);
 
@@ -69,60 +76,105 @@ function Distribution({ title, bins }: { title: string; bins: Bin[] }) {
   );
 }
 
-const price = (value: number | null) =>
-  value === null ? "—" : currency.format(value);
-
 export default function MarketAnalytics({ version }: { version: string }) {
+  const [type, setType] = useState<PropertyType | "">("");
   const load = useCallback(
-    (signal: AbortSignal) => research.analytics(version, signal),
-    [version],
+    (signal: AbortSignal) =>
+      research.analytics(version, signal, type || undefined),
+    [version, type],
   );
-  const result = useApi(version, load);
+  const result = useApi(`${version}:${type}`, load);
 
   return (
-    <DataView result={result}>
-      {(metrics) => (
-        <>
-          <Metrics
-            items={[
-              { label: "Записи в расчёте", value: metrics.count },
-              {
-                label: "Средняя цена предложения",
-                value: price(metrics.mean_price),
-              },
-              {
-                label: "Медианная цена предложения",
-                value: price(metrics.median_price),
-              },
-              {
-                label: "Средняя цена за м²",
-                value: price(metrics.mean_price_per_m2),
-              },
-            ]}
-          />
-          <p className="notice">{metrics.population}</p>
-          {metrics.count > 0 ? (
-            <div className="chart-grid">
-              <Distribution
-                title="Распределение цен, ₽"
-                bins={metrics.price_distribution}
-              />
-              <Distribution
-                title="Распределение площадей, м²"
-                bins={metrics.area_distribution}
-              />
-              <Distribution
-                title="Распределение по комнатности"
-                bins={metrics.rooms_distribution}
-              />
-            </div>
-          ) : (
-            <p className="notice">
-              В этой версии нет подходящих записей для расчёта.
-            </p>
-          )}
-        </>
-      )}
-    </DataView>
+    <div className="data-stack">
+      <Panel title="Сегмент рынка">
+        <PropertyFilter value={type} onChange={setType} />
+      </Panel>
+      <DataView result={result}>
+        {(metrics) => (
+          <>
+            <Metrics
+              items={[
+                { label: "Записи в расчёте", value: metrics.count },
+                {
+                  label: "Средняя цена предложения",
+                  value: offerPrice(metrics.mean_price, metrics.currency),
+                },
+                {
+                  label: "Медианная цена предложения",
+                  value: offerPrice(metrics.median_price, metrics.currency),
+                },
+                {
+                  label:
+                    metrics.property_type === "land_parcel"
+                      ? "Средняя цена за сотку"
+                      : "Средняя цена за м²",
+                  value: offerPrice(
+                    metrics.property_type === "land_parcel"
+                      ? metrics.mean_price_per_sotka
+                      : metrics.mean_price_per_m2,
+                    metrics.currency,
+                  ),
+                },
+                ...(metrics.property_type === "land_parcel"
+                  ? [
+                      {
+                        label: "Медианная цена за сотку",
+                        value: offerPrice(
+                          metrics.median_price_per_sotka,
+                          metrics.currency,
+                        ),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+            <p className="notice">{metrics.population}</p>
+            {metrics.count > 0 && metrics.area_distribution.length > 0 ? (
+              <div className="chart-grid">
+                <Distribution
+                  title={`Распределение цен${metrics.currency ? `, ${metrics.currency}` : ""}`}
+                  bins={metrics.price_distribution}
+                />
+                <Distribution
+                  title={
+                    metrics.property_type === "land_parcel"
+                      ? "Распределение площадей, сотки"
+                      : "Распределение площадей, м²"
+                  }
+                  bins={metrics.area_distribution}
+                />
+                {metrics.property_type !== "land_parcel" && (
+                  <Distribution
+                    title="Распределение по комнатности"
+                    bins={metrics.rooms_distribution}
+                  />
+                )}
+                {Object.entries(metrics.attributes).map(([key, bins]) => (
+                  <Distribution
+                    key={key}
+                    title={
+                      key === "land_area"
+                        ? "Площади участков при домах, сотки"
+                        : fieldLabel(key)
+                    }
+                    bins={bins.map((item) => ({
+                      ...item,
+                      label: valueLabel(item.label),
+                    }))}
+                  />
+                ))}
+              </div>
+            ) : (
+              metrics.count === 0 && (
+                <p className="notice">
+                  В этой версии нет подходящих записей для расчёта.
+                </p>
+              )
+            )}
+          </>
+        )}
+      </DataView>
+    </div>
   );
 }

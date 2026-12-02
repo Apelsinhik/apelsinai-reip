@@ -1,6 +1,13 @@
 import { useCallback, useState, type FormEvent } from "react";
 import { DataView, ErrorNotice, Panel, useApi } from "./data-ui";
-import { currency, number, request } from "./research";
+import { PropertyFilter } from "./property-ui";
+import {
+  number,
+  offerPrice,
+  propertyLabels,
+  request,
+  type PropertyType,
+} from "./research";
 
 type Mode = "search" | "similar" | "analogs";
 type Index = {
@@ -20,6 +27,8 @@ type Result = {
     area: number | null;
     rooms: number | null;
     category: string | null;
+    property_type: PropertyType;
+    currency: string | null;
     region: string | null;
     score: number;
     description: string;
@@ -42,11 +51,6 @@ const plannedIndex = {
   missing: "Индекс ещё не построен",
   stale: "Индекс нужно обновить",
   ready: "Индекс готов",
-};
-const categoryNames: Record<string, string> = {
-  apartment: "Квартира",
-  house: "Дом",
-  land: "Участок",
 };
 const scoreNumber = new Intl.NumberFormat("ru-RU", {
   minimumFractionDigits: 3,
@@ -104,7 +108,9 @@ export default function SemanticSearch({ version }: { version: string }) {
         .filter(([, value]) => value !== "")
         .map(([key, value]) => [
           key,
-          key === "region" || key === "category" ? value : Number(value),
+          ["region", "property_type", "area_unit", "currency"].includes(key)
+            ? value
+            : Number(value),
         ]),
     );
     try {
@@ -226,7 +232,16 @@ export default function SemanticSearch({ version }: { version: string }) {
                 <legend>Строгие фильтры</legend>
                 {fields.map(([key, label]) => (
                   <label className="field" key={key}>
-                    <span>{label}</span>
+                    <span>
+                      {key.includes("area") &&
+                      filters.area_unit !== "m2" &&
+                      filters.area_unit
+                        ? label.replace(
+                            "м²",
+                            filters.area_unit === "ha" ? "га" : "сотки",
+                          )
+                        : label}
+                    </span>
                     <input
                       type="number"
                       min="0"
@@ -236,20 +251,38 @@ export default function SemanticSearch({ version }: { version: string }) {
                     />
                   </label>
                 ))}
-                <label className="field">
-                  <span>Тип недвижимости</span>
-                  <select
-                    value={filters.category ?? ""}
-                    onChange={(event) => update("category", event.target.value)}
-                  >
-                    <option value="">Все типы</option>
-                    {entry.categories.map((name) => (
-                      <option key={name} value={name}>
-                        {categoryNames[name] ?? name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <PropertyFilter
+                  value={(filters.property_type ?? "") as PropertyType | ""}
+                  onChange={(kind) =>
+                    setFilters({
+                      ...filters,
+                      property_type: kind,
+                      area_unit: kind === "land_parcel" ? "sotka" : "m2",
+                      min_area: "",
+                      max_area: "",
+                    })
+                  }
+                />
+                {filters.property_type === "land_parcel" && (
+                  <label className="field">
+                    <span>Единица площади</span>
+                    <select
+                      value={filters.area_unit}
+                      onChange={(event) =>
+                        setFilters({
+                          ...filters,
+                          area_unit: event.currentTarget.value,
+                          min_area: "",
+                          max_area: "",
+                        })
+                      }
+                    >
+                      <option value="sotka">Сотки</option>
+                      <option value="m2">м²</option>
+                      <option value="ha">Гектары</option>
+                    </select>
+                  </label>
+                )}
                 {entry.regions.length > 0 && (
                   <label className="field">
                     <span>Регион</span>
@@ -311,14 +344,14 @@ export default function SemanticSearch({ version }: { version: string }) {
                 <p>Сходство: {scoreNumber.format(item.score)}</p>
                 <p>
                   {[
-                    item.price === null ? null : currency.format(item.price),
+                    item.price === null
+                      ? null
+                      : offerPrice(item.price, item.currency),
                     item.area === null
                       ? null
                       : number.format(item.area) + " м²",
                     item.rooms === null ? null : "Комнат: " + item.rooms,
-                    item.category
-                      ? (categoryNames[item.category] ?? item.category)
-                      : null,
+                    propertyLabels[item.property_type],
                     item.region,
                   ]
                     .filter(Boolean)

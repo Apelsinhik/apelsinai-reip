@@ -1,14 +1,17 @@
 import { useCallback, useState } from "react";
 import { RecordAI } from "./AIEnrichment";
 import { DataTable, DataView, InfoList, Panel, useApi } from "./data-ui";
+import { fieldLabel, PropertyFilter, valueLabel } from "./property-ui";
 import {
-  currency,
+  offerPrice,
   dispositionLabels,
   fieldLabels,
   number,
+  propertyLabels,
   research,
   type Field,
   type RegistryRecord,
+  type PropertyType,
 } from "./research";
 
 type Filter = keyof typeof dispositionLabels | "";
@@ -21,8 +24,6 @@ const sortLabels: Record<Sort, string> = {
 };
 const show = (value: number | null) =>
   value === null ? "—" : number.format(value);
-const showPrice = (value: number | null) =>
-  value === null ? "—" : currency.format(value);
 
 const kindLabel = (kind: string, explicitId: string | null) =>
   kind === "historical" || kind === "historical_record" || !explicitId
@@ -70,6 +71,7 @@ function RecordDetail({
             <div className="record-heading">
               <Status row={data} />
               <span>{kindLabel(data.record_kind, data.source_listing_id)}</span>
+              <span className="tag">{propertyLabels[data.property_type]}</span>
             </div>
             <div className="record-grid">
               <section>
@@ -81,12 +83,32 @@ function RecordDetail({
                       value: data.source_listing_id,
                     },
                     { label: "Дата публикации", value: data.published_at },
-                    { label: "Цена", value: showPrice(data.price) },
+                    {
+                      label: "Цена",
+                      value: offerPrice(data.price, data.currency),
+                    },
                     { label: "Площадь, м²", value: show(data.area) },
-                    { label: "Комнаты", value: show(data.rooms) },
+                    ...(data.property_type === "land_parcel"
+                      ? []
+                      : [{ label: "Комнаты", value: show(data.rooms) }]),
                     { label: "Широта", value: show(data.latitude) },
                     { label: "Долгота", value: show(data.longitude) },
-                    { label: "Категория", value: data.category },
+                    ...(data.property_data
+                      ? [
+                          {
+                            label: "Классификация",
+                            value: valueLabel(
+                              data.property_data.classification.method,
+                            ),
+                          },
+                          ...Object.entries(data.property_data.common)
+                            .filter(([key]) => key !== "currency")
+                            .map(([key, value]) => ({
+                              label: fieldLabel(key),
+                              value,
+                            })),
+                        ]
+                      : [{ label: "Категория", value: data.category }]),
                     ...(data.historical
                       ? [
                           {
@@ -160,6 +182,88 @@ function RecordDetail({
                 )}
               </section>
             </div>
+            {data.property_data && (
+              <>
+                {Object.keys(data.property_data.attributes).length > 0 && (
+                  <section>
+                    <h3>Характеристики типа недвижимости</h3>
+                    <InfoList
+                      items={Object.entries(data.property_data.attributes).map(
+                        ([key, item]) => ({
+                          label: fieldLabel(key),
+                          value: [
+                            typeof item.value === "number"
+                              ? number.format(item.value)
+                              : valueLabel(item.value),
+                            item.unit === "m2" ? "м²" : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" "),
+                        }),
+                      )}
+                    />
+                  </section>
+                )}
+                {data.property_data.cadastral.length > 0 && (
+                  <section>
+                    <h3>Кадастровые упоминания</h3>
+                    <p className="panel-description">
+                      Проверка формата относится к записи номера. Статус объекта
+                      требует внешней сверки.
+                    </p>
+                    <DataTable
+                      title="Кадастровые упоминания"
+                      columns={["Номер", "Тип объекта", "Источник", "Статус"]}
+                    >
+                      {data.property_data.cadastral.map((item, index) => (
+                        <tr key={index}>
+                          <th scope="row">{item.number}</th>
+                          <td>{propertyLabels[item.object_type]}</td>
+                          <td>
+                            {item.source === "description"
+                              ? "Описание"
+                              : item.source}
+                          </td>
+                          <td>{valueLabel(item.status)}</td>
+                        </tr>
+                      ))}
+                    </DataTable>
+                  </section>
+                )}
+                {data.cadastral_reviews.length > 0 && (
+                  <section>
+                    <h3>История кадастровой сверки</h3>
+                    <InfoList
+                      items={data.cadastral_reviews.map((item) => ({
+                        label: valueLabel(item.status),
+                        value: [
+                          item.cadastral_number,
+                          item.source_reference,
+                          item.checked_on,
+                        ].join(" · "),
+                      }))}
+                    />
+                  </section>
+                )}
+                {data.relationships.length > 0 && (
+                  <section>
+                    <h3>Связи дома и участка</h3>
+                    <InfoList
+                      items={data.relationships.map((item) => ({
+                        label: valueLabel(item.status),
+                        value: [
+                          item.source_reference,
+                          item.evidence,
+                          item.checked_on,
+                        ]
+                          .filter(Boolean)
+                          .join(" · "),
+                      }))}
+                    />
+                  </section>
+                )}
+              </>
+            )}
             <details className="expand">
               <summary>Происхождение атрибутов</summary>
               <InfoList
@@ -172,6 +276,10 @@ function RecordDetail({
                   {
                     label: "Строка в источнике",
                     value: number.format(data.provenance.source_row),
+                  },
+                  {
+                    label: "Версия наблюдения",
+                    value: <code>{data.listing_version_id}</code>,
                   },
                 ]}
               />
@@ -243,6 +351,7 @@ function RecordDetail({
 
 export default function Registry({ version }: { version: string }) {
   const [filter, setFilter] = useState<Filter>("");
+  const [propertyType, setPropertyType] = useState<PropertyType | "">("");
   const [sort, setSort] = useState<Sort>("source_row");
   const [direction, setDirection] = useState("asc");
   const [page, setPage] = useState(1);
@@ -258,6 +367,7 @@ export default function Registry({ version }: { version: string }) {
     direction,
   });
   if (filter) query.set("disposition", filter);
+  if (propertyType) query.set("property_type", propertyType);
   const queryKey = query.toString();
   const load = useCallback(
     (signal: AbortSignal) =>
@@ -275,6 +385,13 @@ export default function Registry({ version }: { version: string }) {
     <>
       <Panel title="Записи выбранной версии">
         <div className="record-filters">
+          <PropertyFilter
+            value={propertyType}
+            onChange={(kind) => {
+              setPropertyType(kind);
+              resetPage();
+            }}
+          />
           <label className="field">
             <span>Статус качества</span>
             <select
@@ -330,10 +447,10 @@ export default function Registry({ version }: { version: string }) {
                   title="Реестр исходных записей"
                   columns={[
                     "Строка CSV",
-                    "Цена, ₽",
+                    "Цена предложения",
                     "Площадь, м²",
                     "Комнаты",
-                    "Категория",
+                    "Тип недвижимости",
                     "Статус",
                   ]}
                 >
@@ -349,10 +466,12 @@ export default function Registry({ version }: { version: string }) {
                           Строка {number.format(item.source_row)}
                         </button>
                       </th>
-                      <td className="numeric">{show(item.price)}</td>
+                      <td className="numeric">
+                        {offerPrice(item.price, item.currency)}
+                      </td>
                       <td className="numeric">{show(item.area)}</td>
                       <td className="numeric">{show(item.rooms)}</td>
-                      <td>{item.category ?? "—"}</td>
+                      <td>{propertyLabels[item.property_type]}</td>
                       <td>
                         <Status row={item} />
                       </td>

@@ -24,13 +24,17 @@ from starlette.formparsers import MultiPartException, MultiPartParser
 from . import db
 from .config import Settings
 from .csv_ingest import (
+    FIELDS,
     MAX_BYTES,
+    UNIVERSAL_ALIASES,
     CsvError,
     Quality,
     normalize_batches,
     preview,
     validate_mapping,
 )
+from .itmo import ORIGINAL_SHA
+from .property_model import VERSION, Admission, ImportProfile
 from .storage import ArtifactStore, StorageBusy, StorageError, StorageLimit, _plain_path
 
 router = APIRouter(prefix="/api/v1/research", tags=["CSV import"])
@@ -62,6 +66,7 @@ class UploadPreview(BaseModel):
     columns: list[str]
     sample: list[list[str]]
     suggested_mapping: dict[str, str]
+    dataset_class: Literal["synthetic", "user_local"] = "synthetic"
 
 
 class Receipt(BaseModel):
@@ -70,6 +75,7 @@ class Receipt(BaseModel):
     encoding: str
     delimiter: str
     columns: list[str]
+    admission: Admission | None = None
 
 
 class ImportCommand(BaseModel):
@@ -79,7 +85,8 @@ class ImportCommand(BaseModel):
     name: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
     ]
-    mapping: dict[str, str] = Field(max_length=9)
+    mapping: dict[str, str] = Field(max_length=len(FIELDS) + len(UNIVERSAL_ALIASES))
+    property_profile: ImportProfile | None = None
 
 
 class ImportJob(BaseModel):
@@ -155,7 +162,9 @@ def _reserve_input_space(directory: Path, size: int, min_free_bytes: int) -> Non
         raise StorageLimit("Storage reserve reached")
 
 
-def _save_upload(store: ArtifactStore, file: UploadFile) -> UploadPreview:
+def _save_upload(
+    store: ArtifactStore, file: UploadFile, admission: Admission | None = None
+) -> UploadPreview:
     filename = (file.filename or "").replace("\\", "/").rsplit("/", 1)[-1].strip()
     if (
         len(filename) > 150
@@ -179,9 +188,16 @@ def _save_upload(store: ArtifactStore, file: UploadFile) -> UploadPreview:
             try:
                 with source.open("xb") as destination:
                     sha256 = _fingerprint(file.file, destination)
+                if sha256 == ORIGINAL_SHA:
+                    raise CsvError("historical_source_blocked")
                 info = preview(source)
                 receipt = Receipt.model_validate(
-                    {**info, "filename": filename, "sha256": sha256}
+                    {
+                        **info,
+                        "filename": filename,
+                        "sha256": sha256,
+                        "admission": admission,
+                    }
                 )
                 receipt_payload = receipt.model_dump_json().encode("utf-8")
                 if len(receipt_payload) > MAX_RECEIPT_BYTES:
@@ -189,7 +205,12 @@ def _save_upload(store: ArtifactStore, file: UploadFile) -> UploadPreview:
                 with receipt_path.open("xb") as output:
                     output.write(receipt_payload)
                 result = UploadPreview.model_validate(
-                    {**info, "upload_id": upload_id, "filename": filename}
+                    {
+                        **info,
+                        "upload_id": upload_id,
+                        "filename": filename,
+                        "dataset_class": "user_local" if admission else "synthetic",
+                    }
                 )
                 uploaded = True
                 return result
@@ -315,6 +336,7 @@ class ImportWorker:
                         raise ImportAborted("source_changed")
                 quality = Quality()
                 profile = job["profile"]
+                observations = [] if "property_profile" in profile else None
                 with db.connect(self.url) as conn:
                     self._checkpoint(conn, job_id)
                     conn.commit()
@@ -323,6 +345,17 @@ class ImportWorker:
                     ):
                         self._checkpoint(conn, job_id)
                         writer.write_frame(frame)
+                        if observations is not None:
+                            observations.extend(
+                                {
+                                    "source_row": row,
+                                    "source_listing_id": identifier,
+                                    "attributes": json.loads(document),
+                                }
+                                for row, identifier, document in frame.select(
+                                    "source_row", "source_listing_id", "property_json"
+                                ).iter_rows()
+                            )
                         counts = quality.as_dict()
                         db.update_import_progress(
                             conn,
@@ -333,7 +366,11 @@ class ImportWorker:
                     self._checkpoint(conn, job_id)
                     artifacts = writer.promote()
                     db.finish_import(
-                        conn, job_id, artifacts=artifacts, quality=quality.as_dict()
+                        conn,
+                        job_id,
+                        artifacts=artifacts,
+                        quality=quality.as_dict(),
+                        observations=observations,
                     )
         except StorageBusy:
             raise
@@ -394,10 +431,14 @@ async def _limited_chunks(request: Request) -> AsyncIterator[bytes]:
                 "multipart/form-data": {
                     "schema": {
                         "type": "object",
-                        "required": ["file", "synthetic"],
+                        "required": ["file"],
                         "properties": {
                             "file": {"type": "string", "format": "binary"},
                             "synthetic": {"type": "boolean", "const": True},
+                            "admission": {
+                                "type": "string",
+                                "description": "Local use attestation as JSON",
+                            },
                         },
                     }
                 }
@@ -422,8 +463,8 @@ async def preview_upload(request: Request) -> UploadPreview:
                 request.headers,
                 _limited_chunks(request),
                 max_files=1,
-                max_fields=1,
-                max_part_size=64,
+                max_fields=2,
+                max_part_size=8192,
             ).parse()
         except MultipartLimit:
             raise _problem(
@@ -437,14 +478,27 @@ async def preview_upload(request: Request) -> UploadPreview:
             file = form.get("file")
             if not isinstance(file, UploadFile):
                 raise _problem(422, "csv_required", "Choose a CSV file.")
-            if form.get("synthetic") != "true":
+            admission = None
+            supplied = form.get("admission")
+            if isinstance(supplied, str) and form.get("synthetic") == "false":
+                try:
+                    admission = Admission.model_validate_json(supplied)
+                except ValidationError:
+                    raise _problem(
+                        422,
+                        "admission_invalid",
+                        "Complete the local source attestation.",
+                    ) from None
+            elif form.get("synthetic") != "true" or supplied is not None:
                 raise _problem(
                     422, "synthetic_required", "Confirm that the CSV is synthetic."
                 )
             deadline = monotonic() + STORAGE_RETRY_SECONDS
             while True:
                 try:
-                    return await run_in_threadpool(_save_upload, worker.store, file)
+                    return await run_in_threadpool(
+                        _save_upload, worker.store, file, admission
+                    )
                 except HTTPException as exc:
                     if (
                         not isinstance(exc.detail, dict)
@@ -467,7 +521,12 @@ def create_import(body: ImportCommand, request: Request) -> ImportJob:
             404, "upload_not_found", "The staged CSV is unavailable."
         ) from None
     try:
-        validate_mapping(receipt.columns, body.mapping)
+        property_profile = body.property_profile or (
+            ImportProfile() if receipt.admission else None
+        )
+        validate_mapping(
+            receipt.columns, body.mapping, universal=property_profile is not None
+        )
     except CsvError as exc:
         raise _problem(422, exc.code, "Review the source column mapping.") from None
     profile = {
@@ -477,6 +536,15 @@ def create_import(body: ImportCommand, request: Request) -> ImportJob:
         "mapping": body.mapping,
         "rules_version": "1",
     }
+    admission = receipt.admission.model_dump(mode="json") if receipt.admission else None
+    if property_profile is not None:
+        profile.update(
+            property_profile=property_profile.model_dump(), rules_version=VERSION
+        )
+    if admission:
+        profile["admission_sha256"] = hashlib.sha256(
+            json.dumps(admission, sort_keys=True).encode()
+        ).hexdigest()
     try:
         with worker.connection() as conn:
             info = db.create_import(
@@ -486,6 +554,8 @@ def create_import(body: ImportCommand, request: Request) -> ImportJob:
                 sha256=receipt.sha256,
                 profile=profile,
                 input_id=body.upload_id,
+                dataset_class="user_local" if admission else "synthetic",
+                admission=admission,
             )
             job = db.get_job(conn, info["job_id"])
             assert job is not None

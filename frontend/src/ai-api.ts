@@ -37,6 +37,7 @@ export type Candidate = {
 
 export type Target = {
   source_row: number;
+  property_type: import("./research").PropertyType;
   description: string | null;
   original_values: Record<string, { raw: string; normalized: Value }>;
   status: "pending" | "processed" | "skipped" | "stopped" | "failed";

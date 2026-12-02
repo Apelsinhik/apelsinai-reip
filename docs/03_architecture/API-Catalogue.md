@@ -72,3 +72,20 @@ API-представление задания в Research включает `job_
 | Версия | Дата | Изменение |
 |---|---|---|
 | 0.1 | 2026-12-01 | Предложены операции, общие контракты, область Public и проверка асинхронных задач. |
+
+## Дополнения PHASE 06
+
+| Маршрут под `/api/v1/research` | Контракт |
+|---|---|
+| `POST /uploads/preview` | Multipart, либо `synthetic=true`, либо `synthetic=false` и JSON-паспорт `admission`. |
+| `POST /imports` | `property_profile` содержит тип по умолчанию, единицу земельной площади и флаг сохранения URL. Клиенты прежней схемы могут его опустить. |
+| `GET /datasets/{version}/records` | Дополнительный фильтр `property_type`. |
+| `GET /datasets/{version}/records/{row}` | Свойства типа, кадастровые и пространственные ссылки, доказанные связи. |
+| `GET /datasets/{version}/analytics` | Сегмент `property_type`, необязательный код `currency`. В смешанном режиме без сегмента возвращаются количества. |
+| `POST /datasets/{version}/property-relationships` | Номера строк дома и участка в одной версии, основание, доказательство, статус и дата проверки. |
+| `POST /datasets/{version}/records/{row}/cadastral-reviews` | Записать реквизиты, цитату и дату операторской сверки. Сопоставление требует предшествующей внешней сверки номера. |
+| `POST /datasets/{version}/revoke-local-admission` | Отзывает допуск пользовательского источника для затронутых версий. |
+| `GET /ai/catalogue` | Сохраняет контракт квартир и добавляет определения двух типов. |
+| `POST /datasets/{version}/semantic/search` | Добавлены строгие фильтры `property_type`, `area_unit`, `currency`. |
+
+[Аналитическая модель](../04_data_governance/Universal-Real-Estate-Data-Model.md).

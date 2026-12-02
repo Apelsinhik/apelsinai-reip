@@ -13,6 +13,9 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from .property_catalogue import definitions
+from .property_model import document_ids
+
 if TYPE_CHECKING:
     from .storage import Artifact
 
@@ -37,6 +40,16 @@ _TABLES = (
     "ai_review",
     "semantic_index",
     "semantic_vector",
+    "source_admission",
+    "property",
+    "listing",
+    "listing_version",
+    "property_relationship",
+    "spatial_reference",
+    "cadastral_reference",
+    "attribute_definition",
+    "attribute_value",
+    "attribute_evidence",
 )
 COUNT_FIELDS = ("processed", "accepted", "quarantined", "excluded")
 
@@ -140,9 +153,10 @@ def create_import(
     profile: dict[str, Any],
     dataset_class: str = "synthetic",
     input_id: UUID | None = None,
+    admission: dict | None = None,
 ) -> Row:
     """Create or resolve an exact import identity in the caller's transaction."""
-    if dataset_class not in ("synthetic", "historical"):
+    if dataset_class not in ("synthetic", "historical", "user_local"):
         raise ValueError("Invalid dataset class")
     profile_json = json.dumps(
         profile, sort_keys=True, separators=(",", ":"), allow_nan=False
@@ -165,18 +179,62 @@ def create_import(
             """,
             (source["id"],),
         )
+    admission_id = None
+    if dataset_class == "user_local":
+        if not admission or admission.get("attest_local") is not True:
+            raise ImportStateError("A local source admission is required")
+        source = conn.execute(
+            "SELECT id FROM reip.data_source WHERE source_type='local_csv_user_local' AND name=%s FOR UPDATE",
+            (source_name,),
+        ).fetchone()
+        key = hashlib.sha256(
+            json.dumps([source_name, sha256, admission], sort_keys=True).encode()
+        ).hexdigest()
+        matching = conn.execute(
+            "SELECT id FROM reip.source_admission WHERE admission_key=%s", (key,)
+        ).fetchone()
+        if matching:
+            admission_id = matching["id"]
+        else:
+            admission_id = conn.execute(
+                "INSERT INTO reip.source_permission (source_id,allow_import,allow_analytics) VALUES (%s,true,true) RETURNING id",
+                (source["id"],),
+            ).fetchone()["id"]
+            conn.execute(
+                """INSERT INTO reip.source_admission (id,admission_key,input_sha256,source_name,acquired_on,
+                    provenance,usage_basis,attest_local,external_ai,public_distribution)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,true,%s,%s)""",
+                (
+                    admission_id,
+                    key,
+                    sha256,
+                    admission["source_name"],
+                    admission["acquired_on"],
+                    admission["provenance"],
+                    admission["usage_basis"],
+                    admission["external_ai"],
+                    admission["public_distribution"],
+                ),
+            )
     permission = conn.execute(
         """
         SELECT s.id AS source_id, p.id AS permission_id
         FROM reip.data_source s JOIN reip.source_permission p ON p.source_id = s.id
         WHERE s.source_type = %s AND s.name = %s AND p.allow_import
+          AND (%s <> 'user_local' OR p.id = %s)
           AND (%s <> 'historical' OR (p.allow_analytics AND NOT p.allow_export))
           AND p.granted_at <= now() AND p.revoked_at IS NULL
           AND (p.expires_at IS NULL OR p.expires_at > now())
         ORDER BY p.granted_at DESC, p.id
         LIMIT 1 FOR SHARE OF p
         """,
-        (f"local_csv_{dataset_class}", source_name, dataset_class),
+        (
+            f"local_csv_{dataset_class}",
+            source_name,
+            dataset_class,
+            admission_id,
+            dataset_class,
+        ),
     ).fetchone()
     if permission is None:
         raise ImportStateError("Source does not have permission to import")
@@ -397,6 +455,7 @@ def finish_import(
     *,
     artifacts: Sequence[Artifact],
     quality: dict[str, Any],
+    observations: list[dict] | None = None,
 ) -> Row:
     """Publish the promoted files, version, counts and audit event together."""
     counts = tuple(quality[field] for field in COUNT_FIELDS)
@@ -422,6 +481,10 @@ def finish_import(
     version_id = job["dataset_version_id"]
     if not import_allowed(conn, version_id):
         raise ImportStateError("Version is not eligible for publication")
+    if observations is not None:
+        if len(observations) != counts[0]:
+            raise ValueError("Observations and counts do not balance")
+        _store_observations(conn, version_id, observations)
     for item in artifacts:
         expected_path = f"versions/{version_id}/part-{item.ordinal:06d}.parquet"
         if item.relative_path != expected_path:
@@ -466,6 +529,82 @@ def finish_import(
     assert updated is not None
     _audit(conn, updated, "import_completed")
     return updated
+
+
+def _store_observations(
+    conn: Connection, version_id: UUID, observations: list[dict]
+) -> None:
+    from scripts.benchmark_local_llm import SLOT_ORDER
+
+    rows = []
+    for observation in observations:
+        row = observation["source_row"]
+        listing_id, observation_id = document_ids(version_id, row)
+        rows.append(
+            {**observation, "listing_id": str(listing_id), "id": str(observation_id)}
+        )
+    if not rows:
+        return
+    payload = Jsonb(rows)
+    conn.execute(
+        """
+        INSERT INTO reip.listing(id,source_id,source_listing_id)
+        SELECT r.listing_id,v.source_id,r.source_listing_id
+        FROM jsonb_to_recordset(%s) AS r(listing_id uuid,source_listing_id text)
+        CROSS JOIN reip.dataset_version v WHERE v.id=%s
+    """,
+        (payload, version_id),
+    )
+    conn.execute(
+        """
+        INSERT INTO reip.listing_version(id,listing_id,dataset_version_id,source_row,property_type,classification_source,attributes)
+        SELECT r.id,r.listing_id,%s,r.source_row,r.attributes->>'type',r.attributes#>>'{classification,method}',r.attributes
+        FROM jsonb_to_recordset(%s) AS r(id uuid,listing_id uuid,source_row bigint,attributes jsonb)
+    """,
+        (version_id, payload),
+    )
+    conn.execute(
+        """
+        INSERT INTO reip.cadastral_reference(listing_version_id,cadastral_number,object_type,raw_value,source_reference,evidence,status)
+        SELECT l.id,c->>'number',c->>'object_type',c->>'raw',c->>'source',c,c->>'status'
+        FROM reip.listing_version l CROSS JOIN LATERAL jsonb_array_elements(l.attributes->'cadastral') c
+        WHERE l.dataset_version_id=%s
+    """,
+        (version_id,),
+    )
+    conn.execute(
+        """
+        INSERT INTO reip.spatial_reference(listing_version_id,geometry_type,geometry_version,geometry,source_reference,accuracy)
+        SELECT id,'Point',1,attributes#>'{spatial,geometry}',attributes#>>'{spatial,source}',attributes#>>'{spatial,accuracy}'
+        FROM reip.listing_version WHERE dataset_version_id=%s AND attributes#>'{spatial,geometry}' IS NOT NULL
+    """,
+        (version_id,),
+    )
+    conn.execute(
+        """
+        INSERT INTO reip.attribute_definition(id,catalogue_version,definition)
+        SELECT (entry->>'id')||'@'||(entry->>'catalogue_version'),entry->>'catalogue_version',entry
+        FROM jsonb_array_elements(%s) entry ON CONFLICT DO NOTHING
+    """,
+        (Jsonb(definitions(tuple(SLOT_ORDER))),),
+    )
+    conn.execute(
+        """
+        WITH extracted AS (
+            SELECT l.id,e.key,e.value,(l.property_type||'.'||e.key||'@property-v1') AS definition_id
+            FROM reip.listing_version l CROSS JOIN LATERAL jsonb_each(l.attributes->'attributes') e
+            WHERE l.dataset_version_id=%s
+        ), written AS (
+            INSERT INTO reip.attribute_value(listing_version_id,attribute_definition_id,value,raw_value,source_reference)
+            SELECT e.id,e.definition_id,e.value->'value',e.value->>'raw',e.value->>'column'
+            FROM extracted e JOIN reip.attribute_definition d ON d.id=e.definition_id
+            RETURNING id,raw_value,source_reference
+        )
+        INSERT INTO reip.attribute_evidence(attribute_value_id,source_kind,evidence)
+        SELECT id,'structured',jsonb_build_object('column',source_reference,'raw',raw_value) FROM written
+    """,
+        (version_id,),
+    )
 
 
 _VERSION_SELECT = """

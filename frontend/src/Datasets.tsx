@@ -12,9 +12,11 @@ import {
   dateTime,
   fieldLabels,
   number,
+  propertyLabels,
   research,
   type Dataset,
   type Field,
+  type PropertyType,
 } from "./research";
 
 const datasetsPath = "/research/datasets";
@@ -40,6 +42,7 @@ const sourceClass = (value: string) =>
   ({
     synthetic: "Синтетические данные",
     historical: "Исторические данные",
+    user_local: "Пользовательские данные · локальный допуск",
   })[value] ?? value;
 
 function DatasetList({ items }: { items: Dataset[] }) {
@@ -217,6 +220,14 @@ export function DatasetProfile({ version }: { version: string }) {
                 },
                 { label: "Источник", value: dataset.source_name },
                 {
+                  label: "Профиль типа",
+                  value: dataset.property_profile?.default_type
+                    ? propertyLabels[dataset.property_profile.default_type]
+                    : dataset.property_profile
+                      ? "Определяется по записи"
+                      : "Прежний профиль",
+                },
+                {
                   label: "Дата импорта",
                   value: dateLabel(dataset.committed_at ?? dataset.created_at),
                 },
@@ -257,6 +268,45 @@ export function DatasetProfile({ version }: { version: string }) {
               </div>
             )}
           </Panel>
+          {dataset.source_admission && (
+            <Panel title="Паспорт локального допуска">
+              <InfoList
+                items={[
+                  {
+                    label: "Источник",
+                    value: dataset.source_admission.source_name,
+                  },
+                  {
+                    label: "Дата получения",
+                    value: dataset.source_admission.acquired_on,
+                  },
+                  {
+                    label: "Происхождение",
+                    value: dataset.source_admission.provenance,
+                  },
+                  {
+                    label: "Основание",
+                    value: dataset.source_admission.usage_basis,
+                  },
+                  {
+                    label: "Внешние AI-сервисы",
+                    value:
+                      dataset.source_admission.external_ai === "restricted"
+                        ? "Ограничено"
+                        : "Право заявлено",
+                  },
+                  {
+                    label: "Публичное распространение",
+                    value:
+                      dataset.source_admission.public_distribution ===
+                      "restricted"
+                        ? "Ограничено"
+                        : "Право заявлено",
+                  },
+                ]}
+              />
+            </Panel>
+          )}
           {dataset.quality && (
             <Metrics
               items={[
@@ -345,6 +395,27 @@ export function DataQuality({ version }: { version: string }) {
                 Посмотреть записи
               </a>
             </Panel>
+            {Object.keys(quality.property_counts).length > 0 && (
+              <Panel title="Баланс по типам недвижимости">
+                <DataTable
+                  title="Баланс по типам"
+                  columns={["Тип", "Принято", "Карантин", "Исключено"]}
+                >
+                  {Object.entries(quality.property_counts).map(
+                    ([kind, counts]) => (
+                      <tr key={kind}>
+                        <th scope="row">
+                          {propertyLabels[kind as PropertyType]}
+                        </th>
+                        <td>{counts.accepted ?? 0}</td>
+                        <td>{counts.quarantined ?? 0}</td>
+                        <td>{counts.excluded ?? 0}</td>
+                      </tr>
+                    ),
+                  )}
+                </DataTable>
+              </Panel>
+            )}
             <Panel title="Найденные проблемы">
               {Object.keys(quality.issues).length ? (
                 <DataTable
@@ -376,7 +447,19 @@ export function OverviewDatasets() {
   return (
     <DataView result={result}>
       {({ items }) => {
-        const ready = items.filter((item) => item.status === "committed");
+        const ready = items.filter(
+          (item) => item.status === "committed" && item.quality,
+        );
+        const typeTotals = Object.entries(propertyLabels)
+          .map(([kind, label]) => ({
+            label,
+            value: ready.reduce(
+              (sum, item) =>
+                sum + (item.quality?.property_counts[kind]?.accepted ?? 0),
+              0,
+            ),
+          }))
+          .filter((item) => item.value > 0);
         return (
           <Panel
             title="Наборы данных"
@@ -398,6 +481,7 @@ export function OverviewDatasets() {
                         0,
                       ),
                     },
+                    ...typeTotals,
                   ]}
                 />
                 <div className="form-actions">

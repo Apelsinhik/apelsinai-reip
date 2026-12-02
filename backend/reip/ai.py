@@ -14,7 +14,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from . import ai_extraction as extraction
-from . import db
+from . import db, property_ai
 from .config import PROJECT_ROOT, Settings
 from .local_llm import (
     QWEN_4,
@@ -27,6 +27,7 @@ from .local_llm import (
     Profile,
     approved_files,
 )
+from .property_catalogue import definitions
 from .research import _metadata, _problem, _records, _version
 from .storage import ArtifactStore, StorageBusy, StorageError, _plain_path
 
@@ -110,22 +111,24 @@ def _candidate_state(candidate: dict) -> dict:
 
 def _admitted(version: db.Row) -> None:
     if (
-        version["dataset_class"] != "synthetic"
+        version["dataset_class"] not in {"synthetic", "user_local"}
         or version["status"] != "committed"
         or version["quality"] is None
     ):
         raise _problem(
-            403, "ai_source_not_permitted", "AI requires a readable synthetic version."
+            403,
+            "ai_source_not_permitted",
+            "AI requires a version admitted for local processing.",
         )
 
 
-def _targets(request: Request, body: RunCommand) -> tuple[list, str]:
+def _targets(request: Request, body: RunCommand) -> tuple[list, str, bool]:
     with _records(request, body.dataset_version_id) as (reader, version):
         _admitted(version)
         rows = reader.execute(
             """
-            SELECT source_row, source_listing_id, description, category, disposition, raw_json
-            FROM records WHERE source_row IN (SELECT unnest(?)) ORDER BY source_row
+            SELECT source_row, source_listing_id, description, category, disposition, raw_json, property_json
+            FROM property_records WHERE source_row IN (SELECT unnest(?)) ORDER BY source_row
             """,
             [body.source_rows],
         ).fetchall()
@@ -133,7 +136,11 @@ def _targets(request: Request, body: RunCommand) -> tuple[list, str]:
             raise _problem(
                 404, "record_not_found", "At least one source row was not found."
             )
-        return rows, version["profile"].get("mapping", {}).get("category", "")
+        return (
+            rows,
+            version["profile"].get("mapping", {}).get("category", ""),
+            "property_profile" in version["profile"],
+        )
 
 
 def _run(conn: db.Connection, run_id: UUID) -> db.Row:
@@ -168,7 +175,21 @@ def _same_intent(conn: db.Connection, row: db.Row, body: RunCommand) -> dict:
 
 @router.get("/ai/catalogue")
 def catalogue() -> dict:
-    return {"version": extraction.CATALOGUE_VERSION, "types": extraction.CATALOGUES}
+    return {
+        "version": extraction.CATALOGUE_VERSION,
+        "types": {
+            **extraction.CATALOGUES,
+            "residential_house": property_ai.fields("residential_house"),
+            "land_parcel": property_ai.fields("land_parcel"),
+        },
+        "property_catalogue_version": property_ai.VERSION,
+        "definitions": definitions(extraction.ATTRIBUTE_NAMES),
+    }
+
+
+def _prompt_material(universal: bool) -> str:
+    base = extraction.prompt()
+    return base + "\n" + property_ai.PROMPT if universal else base
 
 
 @router.get("/ai/model")
@@ -195,7 +216,7 @@ def queue_run(request: Request, body: RunCommand) -> dict:
         ).fetchone()
         if existing:
             return _same_intent(conn, existing, body)
-    rows, category_column = _targets(request, body)
+    rows, category_column, universal = _targets(request, body)
     enhanced = body.mode == "enhanced"
     with _metadata(request) as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (_QUEUE_LOCK,))
@@ -220,7 +241,7 @@ def queue_run(request: Request, body: RunCommand) -> dict:
                 body.request_key,
                 body.dataset_version_id,
                 body.mode,
-                extraction.CATALOGUE_VERSION,
+                property_ai.VERSION if universal else extraction.CATALOGUE_VERSION,
                 Jsonb(
                     {
                         "model": QWEN_4.repository,
@@ -231,22 +252,43 @@ def queue_run(request: Request, body: RunCommand) -> dict:
                 )
                 if enhanced
                 else None,
-                extraction.PROMPT_VERSION if enhanced else None,
-                extraction.description_sha256(extraction.prompt())
+                (property_ai.VERSION if universal else extraction.PROMPT_VERSION)
+                if enhanced
+                else None,
+                extraction.description_sha256(_prompt_material(universal))
                 if enhanced
                 else None,
             ),
         ).fetchone()
-        for source_row, listing_id, description, category, disposition, raw in rows:
+        for (
+            source_row,
+            listing_id,
+            description,
+            category,
+            disposition,
+            raw,
+            document,
+        ) in rows:
             columns = json.loads(raw)["columns"]
-            property_type = (
-                (category or columns.get(category_column) or "").strip().casefold()
-            )
+            details = json.loads(document) if document is not None else None
+            original = extraction.structured_values(columns)
+            if details is None:
+                legacy = (
+                    (category or columns.get(category_column) or "").strip().casefold()
+                )
+                property_type = "apartment" if legacy in _APARTMENTS else "unknown"
+            else:
+                property_type = details["type"]
+                if property_type != "apartment":
+                    original = {
+                        field: {"raw": value["raw"], "normalized": value["value"]}
+                        for field, value in details["attributes"].items()
+                    }
             reason = (
                 "record_not_accepted"
                 if disposition != "accepted"
                 else "unsupported_property_type"
-                if property_type not in _APARTMENTS
+                if property_type == "unknown"
                 else "no_description"
                 if not description or not description.strip()
                 else "description_too_long"
@@ -257,8 +299,8 @@ def queue_run(request: Request, body: RunCommand) -> dict:
             conn.execute(
                 """
                 INSERT INTO reip.ai_target(run_id, source_row, source_listing_id, description,
-                    description_sha256, original_values, status, error_code)
-                VALUES(%s,%s,%s,%s,%s,%s,%s,%s)
+                    description_sha256, original_values, status, error_code, property_type)
+                VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s)
                 """,
                 (
                     row["id"],
@@ -266,9 +308,10 @@ def queue_run(request: Request, body: RunCommand) -> dict:
                     listing_id,
                     desc,
                     extraction.description_sha256(desc) if desc else None,
-                    Jsonb(extraction.structured_values(columns)),
+                    Jsonb(original),
                     "skipped" if reason else "pending",
                     reason,
+                    property_type,
                 ),
             )
     request.app.state.ai_worker.wake.set()
@@ -401,8 +444,13 @@ def review(
                     if body.decision == "verify" and body.value is None
                     else body.value
                 )
-                value = extraction.normalized(candidate["attribute"], chosen)
-            except ValidationError:
+                kind = conn.execute(
+                    "SELECT property_type FROM reip.ai_target WHERE run_id=%s AND source_row=%s",
+                    (run_id, candidate["source_row"]),
+                ).fetchone()["property_type"]
+                engine = extraction if kind == "apartment" else property_ai
+                value = engine.normalized(candidate["attribute"], chosen)
+            except (ValueError, ValidationError):
                 raise _problem(
                     422,
                     "ai_review_value",
@@ -559,7 +607,8 @@ class AIWorker:
             self.current = (run_id, cancel)
         status, error = "completed", None
         try:
-            prompt = extraction.prompt() if job["mode"] == "enhanced" else ""
+            universal = job["catalogue_version"] == property_ai.VERSION
+            prompt = _prompt_material(universal) if job["mode"] == "enhanced" else ""
             if prompt and extraction.description_sha256(prompt) != job["prompt_sha256"]:
                 raise RuntimeError("Prompt version changed after queueing.")
             with db.connect(self.url) as conn:
@@ -576,13 +625,25 @@ class AIWorker:
                         break
                     started = perf_counter()
                     text = target["description"]
-                    facts = extraction.rules(text)
-                    rows = extraction.candidates(text, facts, target["original_values"])
-                    desired = (
-                        extraction.llm_targets(text, facts)
-                        if job["mode"] == "enhanced"
-                        else ()
-                    )
+                    kind = target["property_type"]
+                    original = target["original_values"]
+                    enhanced = job["mode"] == "enhanced"
+                    if kind == "apartment":
+                        facts = extraction.rules(text)
+                        rows = extraction.candidates(text, facts, original)
+                        desired = (
+                            extraction.llm_targets(text, facts) if enhanced else ()
+                        )
+                        current_prompt = extraction.prompt() if enhanced else ""
+                    else:
+                        facts = property_ai.rules(text, kind)
+                        rows = property_ai.candidates(text, facts, original, kind)
+                        desired = (
+                            property_ai.llm_targets(text, facts, kind)
+                            if enhanced
+                            else ()
+                        )
+                        current_prompt = property_ai.PROMPT
                     measures = {}
                     reason = model_failure if desired else None
                     if desired and len(text) > extraction.LLM_DESCRIPTION_LIMIT:
@@ -603,16 +664,24 @@ class AIWorker:
                                     (run_id, target["source_row"]),
                                 )
                             result = provider.extract(
-                                prompt,
+                                current_prompt,
                                 text,
                                 None,
-                                extraction.schema_for(text, desired),
+                                extraction.schema_for(text, desired)
+                                if kind == "apartment"
+                                else property_ai.schema_for(desired),
                             )
                             content = result.get("content")
                             if not isinstance(content, str):
                                 raise TypeError("Invalid model response.")
-                            rows = extraction.candidates(
-                                text, facts, target["original_values"], content, desired
+                            rows = (
+                                extraction.candidates(
+                                    text, facts, original, content, desired
+                                )
+                                if kind == "apartment"
+                                else property_ai.candidates(
+                                    text, facts, original, kind, content, desired
+                                )
                             )
                             measures = {
                                 key: result.get(key)
@@ -661,7 +730,13 @@ class AIWorker:
         self, target: db.Row, rows: list[dict], reason: str | None, measures: dict
     ) -> bool:
         resolved = {item["attribute"] for item in rows if item["status"] != "rejected"}
-        missing = [name for name in extraction.ATTRIBUTE_NAMES if name not in resolved]
+        kind = target["property_type"]
+        expected = (
+            extraction.ATTRIBUTE_NAMES
+            if kind == "apartment"
+            else property_ai.fields(kind)
+        )
+        missing = [name for name in expected if name not in resolved]
         args = (target["run_id"], target["source_row"])
         with db.connect(self.url) as conn:
             parent = conn.execute(

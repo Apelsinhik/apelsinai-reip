@@ -1,4 +1,4 @@
-"""Local, exact cosine retrieval over a bounded synthetic dataset version."""
+"""Local, exact cosine retrieval over a bounded admitted dataset version."""
 
 import hashlib
 import json
@@ -23,6 +23,7 @@ from .embeddings import (
     EmbeddingError,
     model_health,
 )
+from .property_model import UNITS, AreaUnit, PropertyType
 from .research import _metadata, _problem, _records, _version
 from .storage import ArtifactStore, StorageBusy, StorageError
 
@@ -40,6 +41,8 @@ class Listing:
     rooms: int | None
     category: str | None
     region: str | None
+    property_type: PropertyType = "unknown"
+    currency: str | None = None
 
     @property
     def text_hash(self) -> str:
@@ -57,9 +60,14 @@ class Filters(BaseModel):
     rooms: int | None = Field(default=None, ge=0, le=100)
     category: str | None = Field(default=None, min_length=1, max_length=80)
     region: str | None = Field(default=None, min_length=1, max_length=120)
+    property_type: PropertyType | None = None
+    area_unit: AreaUnit = "m2"
+    currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
 
     @model_validator(mode="after")
     def ordered_ranges(self):
+        if self.area_unit != "m2" and self.property_type != "land_parcel":
+            raise ValueError("Land units require the land parcel filter.")
         for low, high in (
             (self.min_price, self.max_price),
             (self.min_area, self.max_area),
@@ -69,9 +77,12 @@ class Filters(BaseModel):
         return self
 
     def matches(self, listing: Listing) -> bool:
+        area = (
+            listing.area / UNITS[self.area_unit] if listing.area is not None else None
+        )
         for value, low, high in (
             (listing.price, self.min_price, self.max_price),
-            (listing.area, self.min_area, self.max_area),
+            (area, self.min_area, self.max_area),
         ):
             if low is not None and (value is None or value < low):
                 return False
@@ -79,6 +90,11 @@ class Filters(BaseModel):
                 return False
         return (
             (self.rooms is None or listing.rooms == self.rooms)
+            and (
+                self.property_type is None
+                or self.property_type == listing.property_type
+            )
+            and (self.currency is None or self.currency == listing.currency)
             and (
                 self.category is None
                 or (listing.category or "").casefold() == self.category.casefold()
@@ -114,14 +130,14 @@ class SearchCommand(BaseModel):
 def _admitted(conn: db.Connection, version_id: UUID) -> db.Row:
     version = _version(conn, version_id)
     if (
-        version["dataset_class"] != "synthetic"
+        version["dataset_class"] not in {"synthetic", "user_local"}
         or version["status"] != "committed"
         or version["quality"] is None
     ):
         raise _problem(
             403,
             "semantic_source_not_permitted",
-            "Semantic search requires a readable synthetic version.",
+            "Semantic search requires a version admitted for local processing.",
         )
     return version
 
@@ -141,15 +157,19 @@ def _listings(request: Request, version_id: UUID) -> tuple[dict[int, Listing], s
     with _records(request, version_id) as (reader, version):
         rows = reader.execute(
             """
-            SELECT source_row, description, price, area, rooms, category, raw_json
-            FROM records WHERE disposition = 'accepted'
+            SELECT source_row, description, price, area, rooms, category, raw_json,property_type,
+            json_extract_string(property_json,'$.common.region'),
+            json_extract_string(property_json,'$.common.currency')
+            FROM property_records WHERE disposition = 'accepted'
               AND length(trim(description)) > 0 AND length(description) <= ?
             ORDER BY source_row LIMIT ?
             """,
             (MAX_TEXT, MAX_ROWS),
         ).fetchall()
     return {
-        row[0]: Listing(*row[:6], _region(row[6])) for row in rows if row[1].strip()
+        row[0]: Listing(*row[:6], row[8] or _region(row[6]), row[7], row[9])
+        for row in rows
+        if row[1].strip()
     }, version["source_sha256"]
 
 
@@ -229,6 +249,7 @@ def index_status(request: Request, version_id: UUID) -> dict:
             "limit": MAX_ROWS,
             "regions": [],
             "categories": [],
+            "property_types": [],
         }
     current = (
         entry["profile"] == PROFILE
@@ -240,6 +261,7 @@ def index_status(request: Request, version_id: UUID) -> dict:
         "limit": MAX_ROWS,
         "regions": entry["measurements"].get("regions", []),
         "categories": entry["measurements"].get("categories", []),
+        "property_types": entry["measurements"].get("property_types", []),
     }
 
 
@@ -277,6 +299,7 @@ def build_index(request: Request, version_id: UUID) -> dict:
         categories=sorted(
             {item.category for item in records.values() if item.category}
         ),
+        property_types=sorted({item.property_type for item in records.values()}),
     )
     with _metadata(request) as conn:
         version = _admitted(conn, version_id)
@@ -316,9 +339,15 @@ def build_index(request: Request, version_id: UUID) -> dict:
     return index_status(request, version_id)
 
 
-def _analog_matches(item: Listing, anchor: Listing) -> bool:
+def _analog_matches(item: Listing, anchor: Listing, universal: bool) -> bool:
+    comparable_type = (
+        item.property_type == anchor.property_type and anchor.property_type != "unknown"
+        if universal
+        else anchor.category is None or item.category == anchor.category
+    )
     return (
-        (anchor.category is None or item.category == anchor.category)
+        comparable_type
+        and item.currency == anchor.currency
         and (anchor.rooms is None or item.rooms == anchor.rooms)
         and (
             anchor.region is None
@@ -339,8 +368,18 @@ def search(request: Request, version_id: UUID, body: SearchCommand) -> dict:
     started = perf_counter()
     records, source_hash = _listings(request, version_id)
     with _metadata(request) as conn:
-        _admitted(conn, version_id)
+        version = _admitted(conn, version_id)
         index = _snapshot(conn, version_id, source_hash)
+    if (
+        "property_profile" in version["profile"]
+        and body.filters.property_type is None
+        and (body.filters.min_area is not None or body.filters.max_area is not None)
+    ):
+        raise _problem(
+            422,
+            "semantic_area_type_required",
+            "Select a property type before filtering by area.",
+        )
     if not index:
         raise _problem(
             409, "semantic_index_required", "Build the current dataset index first."
@@ -368,7 +407,12 @@ def search(request: Request, version_id: UUID, body: SearchCommand) -> dict:
         for row in current
         if row != body.source_row
         and body.filters.matches(records[row])
-        and (body.mode != "analogs" or _analog_matches(records[row], anchor))
+        and (
+            body.mode != "analogs"
+            or _analog_matches(
+                records[row], anchor, "property_profile" in version["profile"]
+            )
+        )
     ]
     results = []
     measurements = {}

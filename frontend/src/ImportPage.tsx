@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { DataTable, ErrorNotice, Metrics, Panel } from "./data-ui";
 import { Icon } from "./icons";
+import { PropertyFilter } from "./property-ui";
 import {
   fieldLabels,
   jobLabels,
@@ -8,13 +9,14 @@ import {
   research,
   terminal,
   type CsvPreview,
+  type Admission,
+  type ImportProfile,
   type Field,
   type ImportJob,
   type Mapping,
 } from "./research";
 
 const fields = Object.keys(fieldLabels) as Field[];
-const required = (field: Field) => field === "price" || field === "area";
 const labelDelimiter = (delimiter: string) =>
   delimiter === "\t" ? "Табуляция" : delimiter;
 
@@ -33,13 +35,22 @@ function Preview({
     preview.filename.replace(/\.csv$/i, "").slice(0, 120),
   );
   const [mapping, setMapping] = useState<Mapping>(preview.suggested_mapping);
+  const [profile, setProfile] = useState<ImportProfile>({
+    store_source_url: false,
+  });
   const [error, setError] = useState<unknown>();
   const selected = Object.values(mapping).filter(Boolean);
   const duplicate = new Set(selected).size < selected.length;
+  const hasArea = Boolean(
+    mapping.area || mapping.house_area || mapping.land_area,
+  );
+  const required = (field: Field) =>
+    field === "price" ||
+    (field === "area" && !mapping.house_area && !mapping.land_area);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!mapping.price || !mapping.area || duplicate || submitting) return;
+    if (!mapping.price || !hasArea || duplicate || submitting) return;
     setSubmitting(true);
     setError(undefined);
     try {
@@ -47,7 +58,12 @@ function Preview({
         Object.entries(mapping).filter(([, value]) => value),
       );
       onImport(
-        await research.createImport(preview.upload_id, name.trim(), mapped),
+        await research.createImport(
+          preview.upload_id,
+          name.trim(),
+          mapped,
+          profile,
+        ),
       );
     } catch (cause) {
       setError(cause);
@@ -60,7 +76,13 @@ function Preview({
     <>
       <Panel
         title="Предпросмотр CSV"
-        action={<span className="tag">Синтетический CSV</span>}
+        action={
+          <span className="tag">
+            {preview.dataset_class === "user_local"
+              ? "Пользовательский CSV"
+              : "Синтетический CSV"}
+          </span>
+        }
       >
         <p className="panel-description">
           Кодировка <code>{preview.encoding}</code> · Разделитель{" "}
@@ -100,6 +122,53 @@ function Preview({
             />
           </label>
           <div className="mapping-grid">
+            <PropertyFilter
+              value={profile.default_type ?? ""}
+              onChange={(kind) =>
+                setProfile({
+                  ...profile,
+                  default_type: kind && kind !== "unknown" ? kind : undefined,
+                })
+              }
+              label="Тип при отсутствии поля"
+              initial="Определять по записи"
+              allowUnknown={false}
+            />
+            <label className="field">
+              <span>Единица земли по умолчанию</span>
+              <select
+                value={profile.land_area_unit ?? ""}
+                onChange={(event) =>
+                  setProfile({
+                    ...profile,
+                    land_area_unit: (event.currentTarget.value ||
+                      undefined) as ImportProfile["land_area_unit"],
+                  })
+                }
+              >
+                <option value="">Из столбца или заголовка</option>
+                <option value="m2">м²</option>
+                <option value="sotka">сотки</option>
+                <option value="ha">гектары</option>
+              </select>
+            </label>
+          </div>
+          {mapping.source_url && (
+            <label className="checkbox-field">
+              <input
+                type="checkbox"
+                checked={profile.store_source_url}
+                onChange={(event) =>
+                  setProfile({
+                    ...profile,
+                    store_source_url: event.currentTarget.checked,
+                  })
+                }
+              />{" "}
+              Сохранять URL источника в записи, если это разрешено
+            </label>
+          )}
+          <div className="mapping-grid">
             {fields.map((field) => (
               <label className="field" key={field}>
                 <span>
@@ -136,7 +205,7 @@ function Preview({
               type="submit"
               disabled={
                 !mapping.price ||
-                !mapping.area ||
+                !hasArea ||
                 !name.trim() ||
                 duplicate ||
                 submitting
@@ -311,6 +380,17 @@ export default function ImportPage() {
   const [initial, setInitial] = useState<ImportJob>();
   const [file, setFile] = useState<File>();
   const [attested, setAttested] = useState(false);
+  const [real, setReal] = useState(false);
+  const [admission, setAdmission] = useState<Admission>({
+    source_name: "",
+    acquired_on: "",
+    provenance: "",
+    usage_basis: "",
+    attest_local: false,
+    external_ai: "restricted",
+    public_distribution: "restricted",
+  });
+  const confirmed = real ? admission.attest_local : attested;
   const [preview, setPreview] = useState<CsvPreview>();
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -318,12 +398,12 @@ export default function ImportPage() {
 
   async function upload(event: FormEvent) {
     event.preventDefault();
-    if (!file || !attested || loading || submitting) return;
+    if (!file || !confirmed || loading || submitting) return;
     setLoading(true);
     setPreview(undefined);
     setError(undefined);
     try {
-      setPreview(await research.preview(file));
+      setPreview(await research.preview(file, real ? admission : undefined));
     } catch (cause) {
       setError(cause);
     } finally {
@@ -337,11 +417,11 @@ export default function ImportPage() {
     <div className="data-stack">
       <Panel
         title="Импорт локального CSV"
-        action={<span className="tag">Синтетические данные</span>}
+        action={<span className="tag">Локальная обработка</span>}
       >
         <p className="panel-description">
-          Для этого сценария подготовьте тестовый CSV с ценой предложения в
-          рублях и площадью в м². Лимиты загрузки — 16 МиБ и 10 000 записей.
+          Загрузите CSV с ценой предложения и площадью. Для земли укажите
+          единицу в CSV или профиле. Лимиты загрузки — 16 МиБ и 10 000 записей.
         </p>
         <form onSubmit={upload}>
           <label className="field">
@@ -358,26 +438,153 @@ export default function ImportPage() {
               }}
             />
           </label>
-          <label className="checkbox-field">
-            <input
-              type="checkbox"
-              checked={attested}
+          <label className="field">
+            <span>Происхождение данных</span>
+            <select
+              value={real ? "user_local" : "synthetic"}
               disabled={loading || submitting}
               onChange={(event) => {
-                setAttested(event.currentTarget.checked);
+                setReal(event.currentTarget.value === "user_local");
                 setPreview(undefined);
                 setError(undefined);
               }}
-            />
-            <span>
-              Подтверждаю, что CSV содержит только синтетические данные
-            </span>
+            >
+              <option value="synthetic">Синтетический CSV</option>
+              <option value="user_local">Пользовательский CSV</option>
+            </select>
           </label>
+          {real ? (
+            <fieldset className="data-stack">
+              <legend>Паспорт локального использования</legend>
+              <label className="field">
+                <span>Источник данных</span>
+                <input
+                  required
+                  minLength={3}
+                  maxLength={200}
+                  value={admission.source_name}
+                  onChange={(event) =>
+                    setAdmission({
+                      ...admission,
+                      source_name: event.currentTarget.value,
+                    })
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Дата получения</span>
+                <input
+                  required
+                  type="date"
+                  value={admission.acquired_on}
+                  onChange={(event) =>
+                    setAdmission({
+                      ...admission,
+                      acquired_on: event.currentTarget.value,
+                    })
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Происхождение</span>
+                <textarea
+                  required
+                  minLength={8}
+                  maxLength={1000}
+                  value={admission.provenance}
+                  onChange={(event) =>
+                    setAdmission({
+                      ...admission,
+                      provenance: event.currentTarget.value,
+                    })
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Основание использования</span>
+                <textarea
+                  required
+                  minLength={8}
+                  maxLength={1000}
+                  value={admission.usage_basis}
+                  onChange={(event) =>
+                    setAdmission({
+                      ...admission,
+                      usage_basis: event.currentTarget.value,
+                    })
+                  }
+                />
+              </label>
+              <label className="checkbox-field">
+                <input
+                  type="checkbox"
+                  checked={admission.attest_local}
+                  onChange={(event) =>
+                    setAdmission({
+                      ...admission,
+                      attest_local: event.currentTarget.checked,
+                    })
+                  }
+                />{" "}
+                Подтверждаю право на локальную обработку
+              </label>
+              <label className="checkbox-field">
+                <input
+                  type="checkbox"
+                  checked={admission.external_ai === "attested"}
+                  onChange={(event) =>
+                    setAdmission({
+                      ...admission,
+                      external_ai: event.currentTarget.checked
+                        ? "attested"
+                        : "restricted",
+                    })
+                  }
+                />{" "}
+                Заявлено право передачи во внешние AI-сервисы
+              </label>
+              <label className="checkbox-field">
+                <input
+                  type="checkbox"
+                  checked={admission.public_distribution === "attested"}
+                  onChange={(event) =>
+                    setAdmission({
+                      ...admission,
+                      public_distribution: event.currentTarget.checked
+                        ? "attested"
+                        : "restricted",
+                    })
+                  }
+                />{" "}
+                Заявлено право публичного распространения
+              </label>
+              <p className="panel-description">
+                Заявленные права сохраняются в паспорте. В этой версии обработка
+                выполняется локально.
+              </p>
+            </fieldset>
+          ) : (
+            <label className="checkbox-field">
+              <input
+                type="checkbox"
+                checked={attested}
+                disabled={loading || submitting}
+                onChange={(event) => {
+                  setAttested(event.currentTarget.checked);
+                  setPreview(undefined);
+                  setError(undefined);
+                }}
+              />
+              <span>
+                Подтверждаю, что CSV содержит только синтетические данные
+              </span>
+            </label>
+          )}
           {error !== undefined && <ErrorNotice error={error} />}
           <div className="form-actions">
             <button
               className="button button--primary"
-              disabled={!file || !attested || loading || submitting}
+              disabled={!file || !confirmed || loading || submitting}
               type="submit"
             >
               <Icon name="source" size={16} />

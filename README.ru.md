@@ -41,3 +41,7 @@ GIS, пространственный анализ, ML, Feature Engineering Stud
 Product Owner принял PHASE 05.1B как исследовательский baseline, а Product Preview PHASE 05.1C — технически. Приложение работает локально. Ручная приёмка и решение о лицензии REIP остаются открытыми. Версия `v0.1.0-alpha.1` предложена для первого инженерного превью.
 
 Публичный baseline PHASE 05.1D опубликован и принят владельцем проекта. Разработка продолжается в публичной рабочей копии через отдельные ветки. [Публикационный аудит](docs/04_data_governance/Public-Publication-Audit.md), [дальнейшая разработка](docs/00_project_management/Project-Roadmap.md#дальнейшая-разработка).
+
+## PHASE 06 · Квартиры, дома и участки
+
+Единый импорт принимает однородные и смешанные CSV. В реестре и аналитике можно выбрать тип объекта. Площадь земли хранится в м² с исходной единицей. Паспорт пользовательского файла фиксирует разрешение на локальную обработку. [Руководство](docs/07_release/Multi-Property-User-Guide.md) · [Модель](docs/04_data_governance/Universal-Real-Estate-Data-Model.md) · [Допуск](docs/04_data_governance/Real-Data-Import-Governance.md) · [Результаты и скриншоты](docs/07_release/Multi-Property-Implementation-Report.md).

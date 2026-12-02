@@ -44,7 +44,7 @@ SECRET_PATTERNS = (
 )
 
 
-def _settings() -> tuple[list[dict], str]:
+def _settings(port: str = "55432") -> tuple[list[dict], str]:
     _plain_path(ENV_FILE, directory=False)
     local = dotenv_values(ENV_FILE, interpolate=False)
     items = [conninfo_to_dict(local.get(name) or "") for name in NAMES]
@@ -54,7 +54,7 @@ def _settings() -> tuple[list[dict], str]:
             item["host"],
             item["port"],
             item["user"],
-        ) != (database, "127.0.0.1", "55432", "reip_app"):
+        ) != (database, "127.0.0.1", port, "reip_app"):
             raise RuntimeError(
                 "The configuration does not identify the dedicated REIP cluster"
             )

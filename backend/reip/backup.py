@@ -17,7 +17,7 @@ from uuid import UUID, uuid4
 import duckdb
 import psycopg
 from psycopg import sql
-from psycopg.conninfo import make_conninfo
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 from . import db
 from .config import PROJECT_ROOT, Settings
@@ -42,6 +42,10 @@ KEYS = {
     "schema_migration": ("name",),
     "dataset_artifact": ("dataset_version_id", "ordinal"),
     "data_quality_result": ("dataset_version_id",),
+    "ai_target": ("run_id", "source_row"),
+    "ai_evidence": ("candidate_id", "start_offset", "end_offset"),
+    "semantic_index": ("dataset_version_id",),
+    "semantic_vector": ("dataset_version_id", "source_row"),
 }
 TABLES = (*db._TABLES, "schema_migration")
 
@@ -72,10 +76,10 @@ def _table(table: str) -> sql.Composed:
     return sql.SQL("{}.{}").format(sql.Identifier("reip"), sql.Identifier(table))
 
 
-def _snapshot_stats(conn: db.Connection) -> dict:
+def _snapshot_stats(conn: db.Connection, tables: tuple[str, ...] = TABLES) -> dict:
     conn.execute("SET LOCAL TIME ZONE 'UTC'")
     result = {}
-    for table in TABLES:
+    for table in tables:
         order = sql.SQL(", ").join(map(sql.Identifier, KEYS.get(table, ("id",))))
         digest = hashlib.sha256()
         count = 0
@@ -200,7 +204,12 @@ def create() -> dict:
     settings = Settings.from_env()
     if settings.data_dir != DATA:
         raise RuntimeError("Backup requires the dedicated REIP data directory")
-    items, password = _settings()
+    if settings.database_url is None:
+        raise RuntimeError("The dedicated database is required")
+    port = conninfo_to_dict(settings.database_url.get_secret_value()).get("port")
+    if port not in {"55432", "55436"}:
+        raise RuntimeError("Backup requires a dedicated local cluster")
+    items, password = _settings(port)
     url = make_conninfo(**items[0])
     store = ArtifactStore(DATA)
     _validate_ancestors(BACKUPS)
@@ -230,7 +239,7 @@ def create() -> dict:
                 "-h",
                 "127.0.0.1",
                 "-p",
-                "55432",
+                port,
                 "-U",
                 "reip_app",
                 "-d",
@@ -404,10 +413,15 @@ def restore(identity: UUID) -> dict:
             user="reip_recovery",
             password=restore_password,
         )
-        if not db.check_database(url):
-            raise StorageError("Restored database does not match managed schema")
         with db.connect(url) as conn:
-            if _snapshot_stats(conn) != snapshot["tables"]:
+            tables = tuple(snapshot["tables"])
+            if (
+                not tables
+                or not set(tables) <= set(TABLES)
+                or "schema_migration" not in tables
+            ):
+                raise StorageError("Unexpected PostgreSQL tables in snapshot")
+            if _snapshot_stats(conn, tables) != snapshot["tables"]:
                 raise StorageError("Restored PostgreSQL metadata does not match")
             restored_manifest, counts = _parquet(conn)
             if counts != snapshot["counts"] or restored_manifest != [
@@ -416,6 +430,9 @@ def restore(identity: UUID) -> dict:
                 if item["path"].startswith("versions/")
             ]:
                 raise StorageError("Restored Parquet manifest differs")
+        applied = db.migrate(url)
+        if not db.check_database(url):
+            raise StorageError("Restored database does not match managed schema")
         if _analytics(storage, counts) != snapshot["analytics"]:
             raise StorageError("Restored analytics do not match the snapshot")
         registry_checked = _verify_research(
@@ -428,6 +445,7 @@ def restore(identity: UUID) -> dict:
             "rows": sum(counts.values()),
             "api_versions_checked": registry_checked,
             "loss_at_snapshot_rows": 0,
+            "applied_migrations": applied,
         }
     finally:
         if _plain_path(cluster / "postmaster.pid", directory=False, required=False):
@@ -472,6 +490,14 @@ def _verify_research(url: str, storage: Path, facts: dict, configuration: dict) 
                 response.status_code != 200 for response in (dataset, registry, market)
             ):
                 raise StorageError("Restored registry or analytics is unavailable")
+            if dataset.json().get("property_profile") is not None:
+                if (
+                    registry.json()["total"] != count
+                    or market.json()["count"] != accepted
+                ):
+                    raise StorageError("Restored universal dataset did not reconcile")
+                checks += 1
+                continue
             if (
                 registry.json()["total"] != count
                 or tuple(

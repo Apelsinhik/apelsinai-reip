@@ -32,7 +32,9 @@ test("indexes with local E5 and applies structural filters before ranking", asyn
     .getByLabel("Название набора")
     .fill("Синтетика · Семантический поиск");
   await page.getByLabel("Цена, ₽").selectOption("price");
-  await page.getByLabel("Площадь, м²").selectOption("area");
+  await page
+    .getByRole("combobox", { name: "Площадь, м²", exact: true })
+    .selectOption("area");
   await page
     .getByRole("button", { name: "Запустить импорт", exact: true })
     .click();

@@ -66,3 +66,7 @@
 - [Адаптеры и задания](Data-Acquisition-Architecture.md), [API](API-Catalogue.md), [интерфейс](Frontend-Architecture.md).
 - [AI](../05_ai_ml/AI-Enrichment-Architecture.md), [атрибуты](../05_ai_ml/AI-Attribute-Catalogue.md), [исследование ИТМО](../05_ai_ml/Historical-Research-Architecture.md), [GIS и ML](../05_ai_ml/GIS-and-ML-Architecture.md).
 - [Тесты](../06_testing/Testing-Strategy.md), [этапы реализации](../07_release/Implementation-Roadmap.md), [RTM](../02_requirements/RTM.md), [открытые вопросы](../00_project_management/Open-Issues-Register.md).
+
+## Контур PHASE 06
+
+CSV-профиль фиксирует происхождение классификации и правила площадей. Рабочая транзакция публикует метаданные наблюдений, типизированные ссылки и манифест Parquet. DuckDB строит представление для прежних и новых файлов, проверяя допуск версии. AI и E5 используют действующие локальные ограничения. GIS имеет контракт хранения и предварительные ADR. [Модель](../04_data_governance/Universal-Real-Estate-Data-Model.md) · [GIS](../07_release/GIS-Readiness-Report.md).

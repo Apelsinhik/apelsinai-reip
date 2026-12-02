@@ -15,10 +15,10 @@ test("imports a synthetic CSV and opens registry, quality and calculated analyti
   const run = Date.now();
   const dataset = `Синтетика Playwright ${run}`;
   const csv = [
-    "amount;size;rooms;description;category",
-    `2000000;40;1;"Синтетическое описание ${run}\nВторая строка";квартира`,
-    "4000000;80;2;Вторая тестовая запись;квартира",
-    "-1;45;1;Некорректная цена;квартира",
+    "amount;size;rooms;description;category;currency",
+    `2000000;40;1;"Синтетическое описание ${run}\nВторая строка";квартира;RUB`,
+    "4000000;80;2;Вторая тестовая запись;квартира;RUB",
+    "-1;45;1;Некорректная цена;квартира;RUB",
   ].join("\n");
 
   await page.goto("/research/sources");
@@ -44,7 +44,9 @@ test("imports a synthetic CSV and opens registry, quality and calculated analyti
   ).toBeVisible();
   await page.getByLabel("Название набора").fill(dataset);
   await page.getByLabel("Цена, ₽").selectOption("amount");
-  await page.getByLabel("Площадь, м²").selectOption("size");
+  await page
+    .getByRole("combobox", { name: "Площадь, м²", exact: true })
+    .selectOption("size");
   await page
     .getByRole("button", { name: "Запустить импорт", exact: true })
     .click();

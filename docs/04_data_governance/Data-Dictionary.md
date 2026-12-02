@@ -95,3 +95,18 @@
 | Версия | Дата | Изменение |
 |---|---|---|
 | 0.1 | 2026-12-01 | Перенесены 15 полей ИТМО и определены предлагаемые логические поля, статусы и единицы REIP. |
+
+## Поля PHASE 06
+
+| Поле | Контракт |
+|---|---|
+| `property_type`, `classification.method` | `apartment`, `residential_house`, `land_parcel`, `unknown` и происхождение определения. |
+| `price`, `currency`, `operation`, `offer_scope` | Цена предложения, код валюты при наличии, операция и состав предложения. |
+| `published_at`, `acquired_at`, `observed_at` | Даты публикации, получения и наблюдения. |
+| `area`, `house_area`, `living_area`, `land_area` | Основная площадь сегмента и отдельные величины здания, жилья и земли. Земля хранится в м², с `raw`, `raw_unit`, `column`. |
+| `spatial` | Версия WGS84, GeoJSON в порядке долгота, широта, источник и точность. |
+| `cadastral` | Нормализованный номер, исходный текст, объект, источник и статус проверки. |
+| `land_category`, `permitted_use`, `use_claim` | Категория, ВРИ по источнику и отдельное заявление продавца. |
+| `listing_id`, `listing_version_id`, `source_listing_id` | Идентификаторы объявления, наблюдения и входной строки источника. |
+
+[Полная модель](Universal-Real-Estate-Data-Model.md) · [Допуск](Real-Data-Import-Governance.md).
