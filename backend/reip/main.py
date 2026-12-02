@@ -24,9 +24,12 @@ from .ai import router as ai_router
 from .basemap import router as basemap_router
 from .config import Settings, is_local_authority
 from .db import check_database
+from .feature_data import router as feature_router
 from .gis import router as gis_router
 from .imports import ImportWorker
 from .imports import router as import_router
+from .ml_registry import MLWorker
+from .ml_registry import router as ml_router
 from .research import router as research_router
 from .semantic import router as semantic_router
 from .storage import check_storage
@@ -77,14 +80,17 @@ def _http_logging() -> Iterator[None]:
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     worker = ImportWorker(app.state.settings)
     ai_worker = AIWorker(app.state.settings)
+    ml_worker = MLWorker(app.state.settings)
     app.state.import_worker = worker
     app.state.ai_worker = ai_worker
     with _http_logging():
         worker.start()
         ai_worker.start()
+        ml_worker.start()
         try:
             yield
         finally:
+            await run_in_threadpool(ml_worker.close)
             await run_in_threadpool(ai_worker.close)
             await run_in_threadpool(worker.close)
 
@@ -292,6 +298,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(gis_cadastral.router)
     app.include_router(gis_heatmap.router)
     app.include_router(gis_spatial.router)
+    app.include_router(feature_router)
+    app.include_router(ml_router)
     return app
 
 

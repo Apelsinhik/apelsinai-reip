@@ -16,7 +16,7 @@ The product vision combines auditable ingestion, geospatial analysis, and eviden
 |---|---|
 | Implemented | Local service overview, synthetic CSV preview and column mapping, background import, dataset versions, listing registry, record details and provenance, data-quality reconciliation, market charts, and service diagnostics. |
 | Research / Experimental | CPU inference, rule-based extraction, conditional LLM routing, evidence verification, and synthetic benchmarks. Candidates require human review. The research components run independently of the application interface. |
-| Planned | Permissioned acquisition, cadastral verification, thematic maps, machine learning, Feature Engineering Studio, and Mathematical Model Builder. Avito and Cian are target sources subject to authorized access. |
+| Planned | Permissioned acquisition, real cadastral verification, and Mathematical Model Builder. Avito and Cian are target sources subject to authorized access. |
 | Blocked | Historical Dataset Integration requires confirmed access and processing rights. |
 | Accepted | Phase 05.1B as a research baseline and the Phase 05.1C Product Preview at the technical gate. |
 | Pending | Manual user acceptance and the project source license. The first release proposal is `v0.1.0-alpha.1`. The clean publication package has its own GitHub gate. |
@@ -179,3 +179,7 @@ GIS Studio manages local GeoJSON layers, explainable cadastral candidates and op
 ### Offline basemap and Spatial Analytics Studio
 
 The Saint Petersburg pilot serves a local OpenStreetMap / Protomaps PMTiles extract with Cyrillic labels and attribution. Spatial selection, geodesic buffers, infrastructure analysis, and versioned feature records share the existing GIS Studio. [Offline setup](docs/07_release/Offline-Basemap-Guide.md) · [Spatial methods and checks](docs/07_release/Spatial-Analytics-Report.md).
+
+## Research Studio and Machine Learning Lab
+
+Feature Engineering Studio publishes immutable analytical versions in local Parquet with a checksum and lineage manifest. The lab runs CPU-only K-Means, Dummy, Linear and Ridge on synthetic apartments, houses and land parcels. It saves experiment metrics and model manifests and compares regressors on identical grouped splits. [User guide](docs/07_release/ML-User-Guide.md) · [Feature dataset screenshot](docs/assets/screenshots/phase081-feature-dataset.png) · [Regression screenshot](docs/assets/screenshots/phase082-ridge.png)

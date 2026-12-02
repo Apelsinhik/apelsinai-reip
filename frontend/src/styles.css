@@ -720,6 +720,40 @@ code {
   height: 17px;
   accent-color: var(--accent);
 }
+
+.studio-catalogue {
+  max-height: 28rem;
+  overflow: auto;
+}
+
+.studio-catalogue thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.studio-hash {
+  overflow-wrap: anywhere;
+  font-family: monospace;
+}
+
+.studio-predictors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1.25rem;
+  border: 0;
+  margin: 1rem 0;
+  padding: 0;
+}
+
+.studio-predictors legend {
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+}
+
+.studio-plot {
+  height: 340px;
+}
 .form-actions,
 .job-heading,
 .version-bar,

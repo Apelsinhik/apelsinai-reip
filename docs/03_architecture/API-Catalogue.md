@@ -129,3 +129,14 @@ API-представление задания в Research включает `job_
 | GET `.../spatial/features/{run_id}` | Воспроизводимый снимок вычисления. При отзыве исходного набора или слоя получить производный результат нельзя. |
 
 Экспорт разрешается для синтетического аналитического сценария либо для допущённого набора с правом экспорта и синтетическими аналитическими слоями.
+
+## PHASE 08 — Feature Engineering и ML
+
+| Маршрут относительно /api/v1/research | Контракт |
+|---|---|
+| GET /features/catalogue | Встроенные признаки и история определений |
+| POST /features/formulas/preview · POST /features/formulas | Проверка формулы на исходной версии и сохранение новой версии |
+| POST /features/preview · POST /features/datasets | Предпросмотр и создание неизменяемого Parquet |
+| GET /features/datasets · GET /features/datasets/{id} | Реестр и профиль. offset для постраничного чтения, export=true для допущенного JSON |
+| POST /ml/experiments · GET /ml/experiments?feature_dataset_id={id} | Постановка задания и список экспериментов одного Feature Dataset |
+| GET /ml/experiments/{id} · POST /ml/experiments/{id}/stop | Состояние, отчёт, публичная часть манифеста и управляемая остановка |

@@ -24,7 +24,7 @@ REIP — настольная рабочая среда для локально�
 
 Локальный AI Engine, правила и гибрид с условным вызовом Qwen проверены на синтетических корпусах в отдельном исследовательском контуре. В испытании PHASE 05.1B правила подтвердили доказательствами 55 из 66 эталонных атрибутов. Гибрид подтвердил 59 атрибутов за 18 вызовов. Для подтверждения кандидатов предусмотрена ручная проверка. [Сравнительный отчёт](docs/05_ai_ml/Comparative-LLM-Benchmark-Report.md), [AI-архитектура](docs/05_ai_ml/Proposed-AI-Engine-Architecture.md).
 
-Кадастровая сверка, тематические карты, ML, Feature Engineering Studio и Mathematical Model Builder входят в дорожную карту. Авито и ЦИАН — целевые источники с зависимостью от подтверждённых прав доступа. Исторический импорт заблокирован до подтверждения прав на данные. [Дорожная карта](docs/00_project_management/Project-Roadmap.md), [бэклог](docs/00_project_management/Product-Backlog.md), [статус исторического источника](docs/04_data_governance/Historical-Dataset-Integration-Report.md).
+Согласование реальных кадастровых источников и Mathematical Model Builder входят в дорожную карту. Авито и ЦИАН — целевые источники с зависимостью от подтверждённых прав доступа. Исторический импорт заблокирован до подтверждения прав на данные. [Дорожная карта](docs/00_project_management/Project-Roadmap.md), [бэклог](docs/00_project_management/Product-Backlog.md), [статус исторического источника](docs/04_data_governance/Historical-Dataset-Integration-Report.md).
 
 ## Документация
 
@@ -57,3 +57,7 @@ GIS Studio управляет локальными GeoJSON-слоями, пок�
 ### Офлайн-подложка и Spatial Analytics Studio
 
 Пилот Санкт-Петербурга использует локальную вырезку OpenStreetMap / Protomaps PMTiles с кириллицей и атрибуцией. В существующей GIS Studio работают пространственный отбор, геодезические буферы, анализ инфраструктуры и сохранение версионированных признаков. [Настройка](docs/07_release/Offline-Basemap-Guide.md) · [Отчёт и замеры](docs/07_release/Spatial-Analytics-Report.md).
+
+## Feature Engineering Studio и Machine Learning Lab
+
+Студия рассчитывает признаки, валидирует формулы, показывает качество и сохраняет аналитический набор в локальном Parquet. Лаборатория выполняет K-Means, Dummy, Linear и Ridge на допущенной синтетике квартир, домов и участков. Приложение сохраняет метрики, манифесты и историю сравнений. [Руководство](docs/07_release/ML-User-Guide.md) · [Каталог в приложении](docs/assets/screenshots/phase081-feature-catalogue.png) · [Кластеры](docs/assets/screenshots/phase082-kmeans.png)

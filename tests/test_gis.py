@@ -130,6 +130,29 @@ def read_version(client, admission=None, *, content=None, accepted=6):
     pytest.fail("Synthetic import timed out")
 
 
+def test_feature_dataset_parquet_round_trip(spatial):
+    identity = read_version(spatial)
+    url = API + "/features"
+    command = {
+        "dataset_version_id": identity,
+        "property_type": "apartment",
+        "feature_ids": ["area_m2", "rooms", "offer_price_per_m2"],
+    }
+    preview = spatial.post(url + "/preview", json=command).raise_for_status().json()
+    first = spatial.post(url + "/datasets", json=command).raise_for_status().json()
+    again = spatial.post(url + "/datasets", json=command).raise_for_status().json()
+    result = (
+        spatial.get(url + "/datasets/" + first["id"], params={"export": True})
+        .raise_for_status()
+        .json()
+    )
+    assert first["id"] == again["id"] and again["reused"]
+    assert first["manifest_sha256"] == result["recipe_sha256"]
+    assert result["items"] == preview["items"]
+    assert len(result["items"]) == first["artifact"]["row_count"]
+    assert spatial.get(url + "/catalogue").raise_for_status().json()["builtins"]
+
+
 def test_spatial_projection_bounds_filters_and_ordinary_registry(spatial):
     identifier = read_version(spatial)
     assert spatial.get(GIS + "/status").json()["status"] == "ready"

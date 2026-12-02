@@ -60,6 +60,9 @@ _TABLES = (
     "attribute_definition",
     "attribute_value",
     "attribute_evidence",
+    "feature_formula",
+    "feature_dataset",
+    "ml_experiment",
 )
 COUNT_FIELDS = ("processed", "accepted", "quarantined", "excluded")
 

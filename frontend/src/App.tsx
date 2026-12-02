@@ -15,6 +15,8 @@ import SemanticSearch from "./SemanticSearch";
 
 const MarketAnalytics = lazy(() => import("./MarketAnalytics"));
 const GisStudio = lazy(() => import("./GisStudio"));
+const FeatureStudio = lazy(() => import("./FeatureStudio"));
+const MachineLearningLab = lazy(() => import("./MachineLearningLab"));
 
 const routes = {
   overview: "/research/overview",
@@ -26,6 +28,8 @@ const routes = {
   quality: "/research/quality",
   analytics: "/research/analytics",
   gis: "/research/gis",
+  features: "/research/features",
+  ml: "/research/ml",
   settings: "/research/admin/access",
 } as const;
 
@@ -80,6 +84,17 @@ const pages: Record<Page, { title: string; intro: string; icon: IconName }> = {
       "Объявления и допущенные слои выбранной версии. Координаты показаны в WGS84.",
     icon: "analytics",
   },
+  features: {
+    title: "Feature Engineering Studio",
+    intro: "Признаки, формулы и воспроизводимые аналитические наборы.",
+    icon: "dataset",
+  },
+  ml: {
+    title: "Machine Learning Lab",
+    intro:
+      "Локальные эксперименты на синтетических данных и сравнение результатов.",
+    icon: "analytics",
+  },
   settings: {
     title: "Настройки",
     intro: "Диагностика сервисов локальной исследовательской среды.",
@@ -89,6 +104,7 @@ const pages: Record<Page, { title: string; intro: string; icon: IconName }> = {
 
 const groups: { title: string; items: Page[] }[] = [
   { title: "Рабочая область", items: ["overview", "analytics", "gis"] },
+  { title: "Исследования", items: ["features", "ml"] },
   {
     title: "Данные",
     items: ["sources", "datasets", "listings", "quality", "ai", "semantic"],
@@ -193,7 +209,8 @@ function SideLink({
     (page === "datasets" ||
       page === "listings" ||
       page === "quality" ||
-      page === "analytics")
+      page === "analytics" ||
+      page === "features")
       ? versionLink(routes[page], version)
       : routes[page];
   return (
@@ -441,6 +458,41 @@ export default function App() {
         <StatusPage page={page} />
       )}
       {page === "sources" && <ImportPage />}
+      {page === "ml" && (
+        <Suspense
+          fallback={
+            <p className="notice" role="status">
+              Загружаем лабораторию…
+            </p>
+          }
+        >
+          <MachineLearningLab />
+        </Suspense>
+      )}
+      {page === "features" && (
+        <VersionScope mode="scoped">
+          {(dataset) =>
+            dataset.dataset_class === "historical" ? (
+              <p className="notice">
+                Выберите допущенную версию для локального анализа.
+              </p>
+            ) : (
+              <Suspense
+                fallback={
+                  <p className="notice" role="status">
+                    Загружаем каталог…
+                  </p>
+                }
+              >
+                <FeatureStudio
+                  key={dataset.dataset_version_id}
+                  version={dataset.dataset_version_id}
+                />
+              </Suspense>
+            )
+          }
+        </VersionScope>
+      )}
       {page === "datasets" && (
         <VersionScope mode="datasets">
           {(dataset) => <DatasetProfile version={dataset.dataset_version_id} />}

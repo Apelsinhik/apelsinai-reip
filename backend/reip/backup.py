@@ -50,6 +50,7 @@ KEYS = {
     "gis_projection": ("dataset_version_id",),
     "gis_listing": ("dataset_version_id", "source_row"),
     "gis_feature": ("layer_id", "ordinal"),
+    "feature_formula": ("feature_id", "version"),
 }
 TABLES = (*db._TABLES, "schema_migration")
 
@@ -129,6 +130,23 @@ def _parquet(conn: db.Connection) -> tuple[list[dict], dict[str, int]]:
         )
     if grouped != counts:
         raise StorageError("Committed artifact counts do not match metadata")
+    if conn.execute(
+        "SELECT to_regclass('reip.feature_dataset') AS relation"
+    ).fetchone()["relation"]:
+        for row in conn.execute(
+            "SELECT id,artifact FROM reip.feature_dataset ORDER BY id"
+        ):
+            expected = f"versions/{row['id']}/{_part_name(1)}"
+            artifact = row["artifact"]
+            if artifact["relative_path"] != expected:
+                raise StorageError("Unexpected feature artifact path")
+            manifest.append(
+                {
+                    "path": expected,
+                    "sha256": artifact["sha256"],
+                    "bytes": artifact["size_bytes"],
+                }
+            )
     return manifest, counts
 
 
@@ -462,12 +480,15 @@ def restore(identity: UUID) -> dict:
         registry_checked = _verify_research(
             url, storage, snapshot["analytics"], snapshot["configuration"]
         )
+        feature_checked, experiment_checked = _verify_studies(url, storage)
         return {
             "trial": trial.name,
             "seconds": round(perf_counter() - started, 3),
             "versions": len(counts),
             "rows": sum(counts.values()),
             "api_versions_checked": registry_checked,
+            "feature_versions_checked": feature_checked,
+            "experiments_checked": experiment_checked,
             "loss_at_snapshot_rows": 0,
             "applied_migrations": applied,
         }
@@ -539,6 +560,35 @@ def _verify_research(url: str, storage: Path, facts: dict, configuration: dict) 
                 raise StorageError("Restored API did not reconcile with snapshot")
             checks += 1
     return checks
+
+
+def _verify_studies(url: str, storage: Path) -> tuple[int, int]:
+    from .feature_data import read_matrix
+    from .feature_sources import digest
+
+    with db.connect(url) as conn:
+        features = conn.execute(
+            "SELECT * FROM reip.feature_dataset ORDER BY id"
+        ).fetchall()
+        for entry in features:
+            if digest(entry["manifest"]) != entry["recipe_sha256"]:
+                raise StorageError("Restored feature recipe did not reconcile")
+            rows = read_matrix(storage, entry)
+            if digest(rows) != entry["manifest"]["matrix_sha256"]:
+                raise StorageError("Restored feature matrix did not reconcile")
+        experiments = conn.execute(
+            "SELECT * FROM reip.ml_experiment WHERE status='completed' ORDER BY id"
+        ).fetchall()
+        for job in experiments:
+            artifact = job["model_artifact"]
+            manifest = artifact["manifest"]
+            if (
+                digest(artifact["state"]) != manifest["sha256"]
+                or digest(job["result"]) != manifest["result_sha256"]
+                or digest(job["command"]) != manifest["command_sha256"]
+            ):
+                raise StorageError("Restored experiment artifact did not reconcile")
+    return len(features), len(experiments)
 
 
 def main() -> int:
