@@ -60,6 +60,10 @@ class LocalInferenceError(RuntimeError):
     """A bounded setup, resource, or local runtime failure."""
 
 
+class LocalResourceLimit(LocalInferenceError):
+    """The CPU runtime cannot start within the local resource budget."""
+
+
 @dataclass(frozen=True)
 class Profile:
     threads: int = 4
@@ -94,10 +98,12 @@ def artifact_digest(path: Path) -> str:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
-def approved_files(artifact: ModelArtifact = QWEN_17) -> tuple[Path, Path]:
+def approved_files(
+    artifact: ModelArtifact = QWEN_17, *, artifact_root: Path | None = None
+) -> tuple[Path, Path]:
     if artifact not in (QWEN_17, QWEN_4):
         raise ValueError("Model artifact is not approved for this workspace")
-    root = PROJECT_ROOT / "data"
+    root = artifact_root if artifact_root is not None else PROJECT_ROOT / "data"
     model = root / "ai-models" / artifact.filename
     archive = root / "ai-downloads" / ZIP_NAME
     if (
@@ -142,6 +148,7 @@ class LocalLlamaProvider:
         *,
         artifact: ModelArtifact = QWEN_17,
         rss_limit_bytes: int = RSS_LIMIT,
+        cancel: Event | None = None,
     ):
         if artifact not in (QWEN_17, QWEN_4) or model.name != artifact.filename:
             raise ValueError("Model file does not match the approved artifact")
@@ -153,6 +160,7 @@ class LocalLlamaProvider:
         self.rss_limit_bytes = rss_limit_bytes
         self.profile = profile
         self.logfile = logfile
+        self.cancel = cancel
         self.process = None
         self.http = None
         self.thread = None
@@ -169,6 +177,8 @@ class LocalLlamaProvider:
         self.failure = None
 
     def _resources(self, *, starting: bool = False):
+        if self.cancel is not None and self.cancel.is_set():
+            return "Local inference was stopped"
         available = psutil.virtual_memory().available
         disk = shutil.disk_usage(PROJECT_ROOT).free
         self.min_available_ram_bytes = min(self.min_available_ram_bytes, available)
@@ -247,7 +257,7 @@ class LocalLlamaProvider:
     def __enter__(self):
         reason = self._resources(starting=True)
         if reason:
-            raise LocalInferenceError(reason)
+            raise LocalResourceLimit(reason)
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
             port = listener.getsockname()[1]

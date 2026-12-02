@@ -16,11 +16,15 @@ REIP — настольная рабочая среда для локально�
 
 ## Исследования и планы
 
+**AI Enrichment** обрабатывает до пяти синтетических записей квартир за запуск. Доступны правила, адресный вызов локальной Qwen и ручная проверка доказательств. Решения хранятся рядом с исходными полями. [Инструкция](docs/07_release/AI-User-Guide.md), [API](docs/03_architecture/AI-Enrichment-API.md), [результаты испытаний](docs/07_release/Hybrid-AI-Integration-Report.md).
+
 Локальный AI Engine, правила и гибрид с условным вызовом Qwen проверены на синтетических корпусах в отдельном исследовательском контуре. В испытании PHASE 05.1B правила подтвердили доказательствами 55 из 66 эталонных атрибутов. Гибрид подтвердил 59 атрибутов за 18 вызовов. Для подтверждения кандидатов предусмотрена ручная проверка. [Сравнительный отчёт](docs/05_ai_ml/Comparative-LLM-Benchmark-Report.md), [AI-архитектура](docs/05_ai_ml/Proposed-AI-Engine-Architecture.md).
 
 GIS, пространственный анализ, ML, Feature Engineering Studio и Mathematical Model Builder входят в дорожную карту. Авито и ЦИАН — целевые источники с зависимостью от подтверждённых прав доступа. Исторический импорт заблокирован до подтверждения прав на данные. [Дорожная карта](docs/00_project_management/Project-Roadmap.md), [бэклог](docs/00_project_management/Product-Backlog.md), [статус исторического источника](docs/04_data_governance/Historical-Dataset-Integration-Report.md).
 
 ## Документация
+
+После установки зависимостей [START_APELSINAI.bat](START_APELSINAI.bat) открывает приложение на `http://127.0.0.1:5174/`. [STATUS_APELSINAI.bat](STATUS_APELSINAI.bat) проверяет сервисы, [STOP_APELSINAI.bat](STOP_APELSINAI.bat) останавливает экземпляр из этой рабочей копии. [Руководство запуска](docs/07_release/One-Click-Startup-Guide.md).
 
 | Тема | Материалы |
 |---|---|
@@ -32,4 +36,4 @@ GIS, пространственный анализ, ML, Feature Engineering Stud
 
 Product Owner принял PHASE 05.1B как исследовательский baseline, а Product Preview PHASE 05.1C — технически. Приложение работает локально. Ручная приёмка и решение о лицензии REIP остаются открытыми. Версия `v0.1.0-alpha.1` предложена для первого инженерного превью.
 
-PHASE 05.1D предусматривает отдельный проверяемый комплект и новую публичную историю. Публикация зависит от подтверждённой Git-идентичности, владельца назначения и прохождения проверок. [Публикационный аудит](docs/04_data_governance/Public-Publication-Audit.md), [предложение по дальнейшей разработке](docs/00_project_management/Project-Roadmap.md#предложение-по-дальнейшей-разработке).
+Публичный baseline PHASE 05.1D опубликован и принят владельцем проекта. Разработка продолжается в публичной рабочей копии через отдельные ветки. [Публикационный аудит](docs/04_data_governance/Public-Publication-Audit.md), [дальнейшая разработка](docs/00_project_management/Project-Roadmap.md#дальнейшая-разработка).

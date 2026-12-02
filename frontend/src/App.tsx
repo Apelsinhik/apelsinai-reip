@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { checkConnection, type ConnectionSnapshot } from "./api";
+import AIEnrichment from "./AIEnrichment";
 import {
   DataQuality,
   DatasetProfile,
@@ -18,6 +19,7 @@ const routes = {
   sources: "/research/sources",
   datasets: "/research/datasets",
   listings: "/research/listings",
+  ai: "/research/ai",
   quality: "/research/quality",
   analytics: "/research/analytics",
   settings: "/research/admin/access",
@@ -46,6 +48,12 @@ const pages: Record<Page, { title: string; intro: string; icon: IconName }> = {
     intro: "Записи и исходные поля выбранной версии набора данных.",
     icon: "registry",
   },
+  ai: {
+    title: "AI Enrichment",
+    intro:
+      "Извлечение признаков квартир из синтетических описаний и ручная проверка доказательств.",
+    icon: "registry",
+  },
   quality: {
     title: "Качество данных",
     intro: "Результаты проверок и ошибки строк выбранной версии.",
@@ -67,7 +75,7 @@ const groups: { title: string; items: Page[] }[] = [
   { title: "Рабочая область", items: ["overview", "analytics"] },
   {
     title: "Данные",
-    items: ["sources", "datasets", "listings", "quality"],
+    items: ["sources", "datasets", "listings", "quality", "ai"],
   },
 ];
 
@@ -422,13 +430,24 @@ export default function App() {
           {(dataset) => <DatasetProfile version={dataset.dataset_version_id} />}
         </VersionScope>
       )}
-      {(page === "listings" || page === "quality" || page === "analytics") && (
+      {(page === "listings" ||
+        page === "quality" ||
+        page === "analytics" ||
+        page === "ai") && (
         <VersionScope mode="scoped">
           {(dataset) => {
             const version = dataset.dataset_version_id;
             if (page === "listings")
               return <Registry key={version} version={version} />;
             if (page === "quality") return <DataQuality version={version} />;
+            if (page === "ai")
+              return dataset.dataset_class === "synthetic" ? (
+                <AIEnrichment key={version} version={version} />
+              ) : (
+                <p className="notice">
+                  AI Enrichment доступен для синтетических наборов.
+                </p>
+              );
             return (
               <Suspense
                 fallback={

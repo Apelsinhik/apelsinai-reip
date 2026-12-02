@@ -38,4 +38,4 @@ Use the pinned Python and frontend dependencies with Windows x64, Python 3.12, N
 
 ## Upcoming development
 
-Complete Product Owner UAT before an official release. The proposed next research work includes evidence checks across competing claims, independent evaluation of embedding-based search, and a narrowly triggered hybrid path. GIS and authorized source ingestion stay on the product roadmap. [Proposed development workflow](../00_project_management/Project-Roadmap.md#предложение-по-дальнейшей-разработке), [requirements traceability](../02_requirements/RTM.md).
+Complete Product Owner UAT before an official release. The proposed next research work includes evidence checks across competing claims, independent evaluation of embedding-based search, and a narrowly triggered hybrid path. GIS and authorized source ingestion stay on the product roadmap. [Development workflow](../00_project_management/Project-Roadmap.md#дальнейшая-разработка), [requirements traceability](../02_requirements/RTM.md).

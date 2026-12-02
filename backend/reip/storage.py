@@ -187,6 +187,12 @@ class ArtifactStore:
             raise StorageLimit("The analytical storage reserve has been reached")
 
     @contextmanager
+    def inference_slot(self) -> Iterator[None]:
+        """Exclude inference while an import or recovery owns the local writer."""
+        with self._exclusive():
+            yield
+
+    @contextmanager
     def writer(self, version_id: UUID | str) -> Iterator[ArtifactWriter]:
         """Hold the writer lock through the caller's publication transaction."""
         identity = str(UUID(str(version_id)))

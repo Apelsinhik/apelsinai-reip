@@ -21,9 +21,13 @@
 | PHASE 05.1 | ACCEPTED AS RESEARCH BASELINE. Qwen3‑1.7B имеет Go для исследования и No-Go для продуктового AI Enrichment. [Измерения](../05_ai_ml/Inference-Benchmark-Report.md), [решение по модели](../05_ai_ml/Model-Selection-Recommendation.md). |
 | PHASE 05.1B | ACCEPTED AS RESEARCH BASELINE. Go для baseline правил и исследования гибрида. No-Go для производственного Enrichment. [Сравнительный отчёт](../05_ai_ml/Comparative-LLM-Benchmark-Report.md). |
 | PHASE 05.1C | Product Preview технически принят. Исходная Git-история закрыта для публикации по результату Security Gate. [Сценарий UAT](../07_release/Manual-UAT-Guide.md). |
-| PHASE 05.1D | Сформирован отдельный кандидат для новой публичной истории. Регрессия комплекта пройдена. Первый коммит и публикация ожидают подтверждённой GitHub-идентичности и назначения. [Аудит](../04_data_governance/Public-Publication-Audit.md). |
+| PHASE 05.1D | ACCEPTED по отчёту о публикации. Публичный baseline `57b5676d42b93916bfe932e1f610ee093a306748`. [Аудит](../04_data_governance/Public-Publication-Audit.md), [GitHub](https://github.com/Apelsinhik/apelsinai-reip). |
+| PHASE 05.1E | Предварительный статический аудит выполнен. [Замечания](Product-Backlog.md#замечания-аудита). |
+| PHASE 05.1F | Контрольная точка пройдена. Изолированный запуск, три команды, данные после перезапуска и регрессия проверены. [Отчёт](../07_release/Engineering-Consolidation-Report.md). |
+| PHASE 05.2A | Экспериментальный сценарий для десяти атрибутов квартир. Приёмка Product Owner открыта. [Проверки](../07_release/Hybrid-AI-Integration-Report.md). |
+| Product AI Enrichment | No-Go для эксплуатации. Требуются независимая разметка и допущенный реальный эталон. |
 | Historical Dataset Integration | Blocked. Требуется подтверждённый допуск к историческому релизу. |
-| Manual UAT | Open. Автоматизированная регрессия проведена отдельно от ручной приёмки. |
+| Manual UAT | Open. Часть ручных сценариев выполнена по информации Product Owner. |
 
 Оригиналы ИТМО хранятся в закрытом локальном исследовательском архиве. Общедоступный контекст самостоятельного исследования приведён в отчёте discovery. Статусы внешнего доступа, продуктовых уточнений и экспериментов ведутся отдельно. [Discovery](../01_discovery/PHASE-00-Audit.md), [Decision Log](Decision-Log.md), [Risk Register](Risk-Register.md), [реестр вопросов](Open-Issues-Register.md).
 

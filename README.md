@@ -21,7 +21,7 @@ The product vision combines auditable ingestion, geospatial analysis, and eviden
 | Accepted | Phase 05.1B as a research baseline and the Phase 05.1C Product Preview at the technical gate. |
 | Pending | Manual user acceptance and the project source license. The first release proposal is `v0.1.0-alpha.1`. The clean publication package has its own GitHub gate. |
 
-Phase 05.1D authorizes a separate public history based on the reviewed publication package. The original research history remains local. Publication requires a verified author identity, a confirmed GitHub destination, content and regression checks, and verification of the first push. [Publication audit](docs/04_data_governance/Public-Publication-Audit.md), [proposed development workflow](docs/00_project_management/Project-Roadmap.md#предложение-по-дальнейшей-разработке).
+Phase 05.1D established the public engineering baseline on GitHub. Development continues in the public workspace using reviewed branches. The original research history remains local. [Publication audit](docs/04_data_governance/Public-Publication-Audit.md), [development workflow](docs/00_project_management/Project-Roadmap.md#дальнейшая-разработка).
 
 ## Implemented features
 
@@ -48,6 +48,7 @@ The gallery uses captures of the local application in Microsoft Edge with synthe
 | Data Quality | [Reconciliation and issue counts](docs/assets/screenshots/data-quality.png) |
 | Market Analytics | [Measures and distributions](docs/assets/screenshots/market-analytics.png) |
 | Settings | [Local service diagnostics](docs/assets/screenshots/settings.png) |
+| AI Enrichment | [Competing evidence](docs/assets/screenshots/ai-enrichment-conflict.png) · [Local Qwen result](docs/assets/screenshots/ai-enrichment-enhanced.png) · [Reviewed record](docs/assets/screenshots/ai-enrichment-reviewed-record.png) |
 
 ## System architecture and stack
 
@@ -67,6 +68,8 @@ flowchart LR
 
 ## Local AI engine · research
 
+The experimental **AI Enrichment** screen handles one to five synthetic apartment records. It shows rule-based proposals, optional on-demand local Qwen results, evidence spans and conflicts. Operator decisions are stored separately from the source fields. [User guide](docs/07_release/AI-User-Guide.md), [API](docs/03_architecture/AI-Enrichment-API.md), [integration results](docs/07_release/Hybrid-AI-Integration-Report.md).
+
 Phase 05.1B compared Qwen3 1.7B, Qwen3 4B Instruct, deterministic rules and a hybrid on 24 held-out synthetic listings with 66 labeled values. Rules recovered 55 evidence-grounded values without LLM calls. The hybrid recovered 59 with 18 calls, with one incorrect candidate surviving validation. Evidence-backed review remains a research priority. Embedding model evaluation, GPU profiles, and cloud compute remain proposed. [Comparative benchmark](docs/05_ai_ml/Comparative-LLM-Benchmark-Report.md), [AI architecture](docs/05_ai_ml/Proposed-AI-Engine-Architecture.md), [model selection](docs/05_ai_ml/Model-Selection-Recommendation.md).
 
 ## Repository structure
@@ -80,6 +83,8 @@ Phase 05.1B compared Qwen3 1.7B, Qwen3 4B Instruct, deterministic rules and a hy
 | [`docs`](docs/) | Architecture, requirements, benchmark reports, and release guides |
 
 ## Local setup
+
+For the active Windows workspace, use [START_APELSINAI.bat](START_APELSINAI.bat), [STATUS_APELSINAI.bat](STATUS_APELSINAI.bat) and [STOP_APELSINAI.bat](STOP_APELSINAI.bat) after installing dependencies. The managed UI listens on `127.0.0.1:5174`, the API on `127.0.0.1:8001` and the dedicated database on `127.0.0.1:55436`. The legacy manual commands below use the original example ports. Follow a single profile per checkout. [One-click startup guide](docs/07_release/One-Click-Startup-Guide.md).
 
 The verified local profile uses Windows x64 with PowerShell, Python 3.12, PostgreSQL 16, and Microsoft Edge. The frontend requires Node.js 20 from 20.19 onward, or 22.12 and newer. A development session uses ports 55432 for the dedicated database, 8000 for the API, and 5173 for the UI. Keep enough space for dependency caches, local imports, and Parquet outputs. The Python and Node dependencies are pinned by their lock files.
 

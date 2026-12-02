@@ -5,7 +5,7 @@ export default defineConfig({
   workers: 1,
   timeout: 30_000,
   use: {
-    baseURL: "http://127.0.0.1:5173",
+    baseURL: process.env.REIP_E2E_URL ?? "http://127.0.0.1:5173",
     channel: "msedge",
     viewport: { width: 1440, height: 960 },
     screenshot: "only-on-failure",

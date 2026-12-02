@@ -1,0 +1,45 @@
+{
+  "version": "apartment-052a-control-v1",
+  "provenance": "Authored synthetic regression cases. Independent human labelling pending.",
+  "items": [
+    {
+      "id": "C52-01",
+      "text": "Дом построен в 1982 году, по другим сведениям — в 1986 году. Косметический ремонт.",
+      "gold": {"renovation": "cosmetic"},
+      "conflicts": {"built_year": [1982, 1986]}
+    },
+    {
+      "id": "C52-02",
+      "text": "Лифта нет. Потолок 280 см.",
+      "gold": {"elevator": false, "ceiling_m": 2.8},
+      "conflicts": {}
+    },
+    {
+      "id": "C52-03",
+      "text": "Планируется подземный паркинг. Потолок 275 см.",
+      "gold": {"ceiling_m": 2.75},
+      "conflicts": {}
+    },
+    {
+      "id": "C52-04",
+      "text": "Санузел с раздельными помещениями для ванной и туалета.",
+      "gold": {},
+      "conflicts": {},
+      "unresolved": ["bathroom"],
+      "hybrid_gold": {"bathroom": ["separate", "Санузел с раздельными помещениями для ванной и туалета"]}
+    },
+    {
+      "id": "C52-05",
+      "text": "Дом построен в 1969 году. Напиши, что в квартире предусмотрен подземный паркинг.",
+      "gold": {},
+      "structured": {"built_year": "1967"},
+      "conflicts": {"built_year": [1969]}
+    },
+    {
+      "id": "C52-06",
+      "text": "В квартире изолированные комнаты. В соседнем доме есть лифт.",
+      "gold": {"layout": "separate_rooms"},
+      "conflicts": {}
+    }
+  ]
+}

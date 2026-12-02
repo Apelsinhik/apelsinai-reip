@@ -43,6 +43,13 @@ export function useApi<T>(
 }
 
 const errorMessages: Record<string, string> = {
+  ai_review_evidence: "Укажите основание для разрешения конфликта.",
+  ai_review_note_required: "Укажите причину исправления.",
+  ai_review_value: "Значение не подходит для выбранного атрибута.",
+  ai_review_already_resolved:
+    "Сначала отклоните другое действующее решение для этого атрибута.",
+  ai_source_not_permitted:
+    "AI-анализ доступен только для допущенных синтетических версий.",
   ambiguous_delimiter:
     "Разделитель CSV неоднозначен. Проверьте, что для всех записей используется один разделитель.",
   connection_error:

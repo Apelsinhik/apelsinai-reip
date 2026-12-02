@@ -18,6 +18,8 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from .ai import AIWorker
+from .ai import router as ai_router
 from .config import Settings, is_local_authority
 from .db import check_database
 from .imports import ImportWorker
@@ -70,12 +72,16 @@ def _http_logging() -> Iterator[None]:
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     worker = ImportWorker(app.state.settings)
+    ai_worker = AIWorker(app.state.settings)
     app.state.import_worker = worker
+    app.state.ai_worker = ai_worker
     with _http_logging():
         worker.start()
+        ai_worker.start()
         try:
             yield
         finally:
+            await run_in_threadpool(ai_worker.close)
             await run_in_threadpool(worker.close)
 
 
@@ -275,6 +281,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(import_router)
     app.include_router(research_router)
+    app.include_router(ai_router)
     return app
 
 

@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 test("imports a synthetic CSV and opens registry, quality and calculated analytics", async ({
   page,
 }, testInfo) => {
-  const local = new Set(["http://127.0.0.1:5173"]);
+  const local = new Set([new URL(testInfo.project.use.baseURL!).origin]);
   const external: string[] = [];
   const runtimeErrors: string[] = [];
   page.on("request", (request) => {

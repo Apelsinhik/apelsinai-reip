@@ -30,6 +30,11 @@ _TABLES = (
     "dataset_artifact",
     "data_quality_result",
     "audit_event",
+    "ai_run",
+    "ai_target",
+    "ai_candidate",
+    "ai_evidence",
+    "ai_review",
 )
 COUNT_FIELDS = ("processed", "accepted", "quarantined", "excluded")
 

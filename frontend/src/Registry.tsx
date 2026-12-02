@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { RecordAI } from "./AIEnrichment";
 import { DataTable, DataView, InfoList, Panel, useApi } from "./data-ui";
 import {
   currency,
@@ -192,6 +193,7 @@ function RecordDetail({
                 </DataTable>
               )}
             </details>
+            {!data.historical && <RecordAI version={version} row={row} />}
             <details className="expand" open={data.issues.length > 0}>
               <summary>Проверки качества ({data.issues.length})</summary>
               {data.issues.length ? (

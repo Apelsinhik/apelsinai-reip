@@ -1,7 +1,9 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Start', 'Stop', 'Status')][string]$Action = 'Start',
-    [string]$PgBin = (Join-Path $env:ProgramFiles 'PostgreSQL\16\bin')
+    [string]$PgBin = (Join-Path $env:ProgramFiles 'PostgreSQL\16\bin'),
+    [ValidateRange(1024, 65535)][int]$Port = 55432,
+    [ValidateRange(1024, 65535)][int]$FrontendPort = 5173
 )
 $ErrorActionPreference = 'Stop'
 $reipRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -9,7 +11,7 @@ $reipData = Join-Path $reipRoot 'data'
 $reipCluster = Join-Path $reipData 'pg-local'
 $reipMarker = Join-Path $reipCluster '.reip-private-cluster'
 $reipEnvFile = Join-Path $reipRoot '.env'
-$reipPort = 55432
+$reipPort = $Port
 $reipPgCtl = Join-Path $PgBin 'pg_ctl.exe'
 $reipInitDb = Join-Path $PgBin 'initdb.exe'
 $reipPsql = Join-Path $PgBin 'psql.exe'
@@ -89,7 +91,7 @@ CREATE DATABASE reip_test OWNER reip_app;
         @(
             "REIP_DATABASE_URL=postgresql://reip_app:${reipAppSecret}@127.0.0.1:${reipPort}/reip",
             "REIP_TEST_DATABASE_URL=postgresql://reip_app:${reipAppSecret}@127.0.0.1:${reipPort}/reip_test",
-            'REIP_FRONTEND_ORIGINS=http://127.0.0.1:5173,http://localhost:5173'
+            "REIP_FRONTEND_ORIGINS=http://127.0.0.1:$FrontendPort,http://localhost:$FrontendPort"
         ) | Set-Content -LiteralPath $reipEnvFile -Encoding ASCII
     } finally {
         [Environment]::SetEnvironmentVariable('PGPASSWORD', $reipPriorPassword, 'Process')

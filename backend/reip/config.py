@@ -28,6 +28,7 @@ class Settings(BaseModel):
     database_url: SecretStr | None = None
     data_dir: Path = PROJECT_ROOT / "data"
     frontend_origins: tuple[str, ...] = DEFAULT_FRONTEND_ORIGINS
+    ai_artifact_root: Path | None = None
 
     @field_validator("data_dir", mode="after")
     @classmethod
@@ -57,6 +58,11 @@ class Settings(BaseModel):
         return cls(
             database_url=configured("REIP_DATABASE_URL") or None,
             data_dir=configured("REIP_DATA_DIR") or PROJECT_ROOT / "data",
+            ai_artifact_root=(
+                Path(os.path.abspath(PROJECT_ROOT / model_root))
+                if (model_root := configured("REIP_AI_ARTIFACT_ROOT"))
+                else None
+            ),
             frontend_origins=(
                 tuple(origin.strip() for origin in origins.split(",") if origin.strip())
                 if origins is not None

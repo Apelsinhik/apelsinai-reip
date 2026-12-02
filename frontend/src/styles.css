@@ -860,3 +860,46 @@ progress {
     flex-wrap: wrap;
   }
 }
+.ai-controls,
+.ai-candidates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  gap: 1rem;
+}
+
+.ai-actions,
+.ai-candidate-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ai-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ai-description mark {
+  background: #fde9ac;
+  color: #292014;
+}
+
+.ai-candidate {
+  border: 1px solid #d8e0e8;
+  border-radius: 0.6rem;
+  padding: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.ai-candidate blockquote {
+  margin: 0.5rem 0;
+  padding-inline-start: 0.6rem;
+  border-inline-start: 3px solid #a5bacd;
+}
+
+.ai-history {
+  display: grid;
+  gap: 0.5rem;
+  padding-inline-start: 1rem;
+}
