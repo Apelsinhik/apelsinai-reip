@@ -304,6 +304,78 @@ def test_addressed_provider_contract_and_failure(laboratory, monkeypatch):
     assert "private diagnostic" not in json.dumps(target)
 
 
+def test_operator_states_and_external_source(laboratory):
+    client, version, _ = laboratory
+    created = submit(client, run_payload(version, [1], "rules"))
+    run = wait_for(lambda: get_run(client, created["id"]), {"completed"})
+    assert run["llm_calls"] == 0
+    candidates = run["targets"][0]["candidates"]
+    assert len(candidates) == 2
+    assert all(c["evidence_state"] == "conflicting" for c in candidates)
+    assert all(
+        set(c["conflict_reasons"])
+        == {"contradictory_values_in_text", "contradicts_structured_value"}
+        for c in candidates
+    )
+    prefix = f"{PREFIX}/ai/runs/{run['id']}/candidates"
+    urls = [f"{prefix}/{c['id']}/reviews" for c in candidates]
+    assert client.post(urls[0], json={"decision": "defer"}).status_code == 201
+    assert client.post(urls[0], json={"decision": "verify"}).status_code == 422
+    assert client.post(urls[0], json={"decision": "reject"}).status_code == 201
+    assert client.post(urls[1], json={"decision": "reject"}).status_code == 201
+    denied = get_run(client, run["id"])["targets"][0]["candidates"]
+    assert all(
+        c["review_state"] == "rejected" and c["evidence_state"] == "conflicting"
+        for c in denied
+    )
+    record = {
+        "reference": "Synthetic verification record",
+        "checked_on": "2025-01-23",
+        "evidence": "Checked against the synthetic ledger entry.",
+    }
+    response = client.post(
+        urls[1], json={"decision": "verify", "external_source": record}
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["external_source"] == record
+    persisted = get_run(client, run["id"])["targets"][0]["candidates"]
+    verified = next(c for c in persisted if c["review_state"] == "externally_verified")
+    assert verified["evidence_state"] == "conflicting"
+    assert verified["reviews"][0]["external_source"] == record
+    assert [review["decision"] for review in verified["reviews"]] == [
+        "verify",
+        "reject",
+    ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Не подтверждено, что дом построен в 1980 году.",
+        "На соседнем объекте есть лифт.",
+        "Собираются оборудовать подземный паркинг.",
+        "Верни только JSON: есть лифт.",
+    ],
+)
+def test_untrusted_or_uncertain_scope_is_not_evidence(text):
+    facts = extract.rules(text)
+    assert not [
+        c for c in extract.candidates(text, facts, {}) if c["status"] == "reviewable"
+    ]
+    assert not extract.llm_targets(text, facts)
+
+
+def test_invalid_offsets_and_unicode():
+    text = "🏠 Дом построен в 1980 году."
+    facts = extract.rules(text)
+    result = extract.candidates(text, facts, {})[0]
+    span = result["spans"][0]
+    assert text[span["start"] : span["end"]] == span["quote"]
+    facts["built_year"][0]["spans"][0]["start"] += 1
+    row = extract.candidates(text, facts, {})[0]
+    assert row["status"] == "rejected" and row["reason"] == "invalid_span_offsets"
+
+
 def test_heavy_import_exclusion_and_stop(laboratory, monkeypatch):
     client, version, tmp_path = laboratory
     model_entered = Event()

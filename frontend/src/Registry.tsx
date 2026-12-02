@@ -193,7 +193,24 @@ function RecordDetail({
                 </DataTable>
               )}
             </details>
-            {!data.historical && <RecordAI version={version} row={row} />}
+            {!data.historical && (
+              <>
+                <RecordAI version={version} row={row} />
+                {data.description && (
+                  <a
+                    className="button button--secondary"
+                    href={
+                      "/research/semantic?version=" +
+                      encodeURIComponent(version) +
+                      "&row=" +
+                      row
+                    }
+                  >
+                    Найти похожие объявления
+                  </a>
+                )}
+              </>
+            )}
             <details className="expand" open={data.issues.length > 0}>
               <summary>Проверки качества ({data.issues.length})</summary>
               {data.issues.length ? (
@@ -229,7 +246,10 @@ export default function Registry({ version }: { version: string }) {
   const [sort, setSort] = useState<Sort>("source_row");
   const [direction, setDirection] = useState("asc");
   const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<number>();
+  const [selected, setSelected] = useState<number | undefined>(() => {
+    const row = Number(new URLSearchParams(location.search).get("row"));
+    return Number.isSafeInteger(row) && row > 0 ? row : undefined;
+  });
   const pageSize = 25;
   const query = new URLSearchParams({
     page: String(page),

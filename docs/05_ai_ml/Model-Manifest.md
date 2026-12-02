@@ -19,3 +19,18 @@
 Издатель, ревизия, формат и квантование проверены до загрузки. Размер и SHA‑256 получены из опубликованного LFS pointer и совпали с фактическим файлом. Установленный `b12774` новее документированной минимальной поддержки Qwen3, идентификатор архитектуры оригинала — `qwen3`. Instruct‑2507 использует только non-thinking. [Ревизия Unsloth](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/tree/a06e946bb6b655725eafa393f4a9745d460374c9), [LFS pointer](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/raw/a06e946bb6b655725eafa393f4a9745d460374c9/Qwen3-4B-Instruct-2507-Q4_K_M.gguf), [исходная модель](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507), [поддержка llama.cpp](https://github.com/QwenLM/Qwen3/blob/main/docs/source/run_locally/llama.cpp.md).
 
 Локальный файл установлен в `data/ai-models/`. Провайдер перед запуском сверяет оба закреплённых артефакта по отдельности и запускает только выбранную модель. Для 4B при контексте 2 048 оценка перед запуском составляет 2 497 281 120 Б веса, 288 МиБ KV и до 1 536 МиБ рабочих буферов по консервативной оценке. Расчётный бюджет 4 409 883 744 Б плюс 2 ГиБ запаса системы. Жёсткий предел дерева 5 ГиБ. [Конфигурация модели](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/config.json).
+
+## Независимый профиль E5 · PHASE 05.4
+
+Издатель intfloat, `intfloat/multilingual-e5-small`, ревизия `614241f622f53c4eeff9890bdc4f31cfecc418b3`, MIT. FP32 ONNX совпадает с ранее согласованным файлом весом 470 268 510 байт. LFS-файлы сверены с опубликованными SHA‑256. Три малых файла сверены с Git blob ID, затем для манифеста вычислены SHA‑256. Токенизатор загружен из той же ревизии, специальный идентификатор заполнения берётся из его словаря. [Метаданные ревизии](https://huggingface.co/api/models/intfloat/multilingual-e5-small/revision/614241f622f53c4eeff9890bdc4f31cfecc418b3?blobs=true).
+
+| Файл | Размер, Б | Фактический SHA‑256 |
+|---|---:|---|
+| `onnx/model.onnx` | 470 268 510 | `ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665` |
+| `tokenizer.json` | 17 082 730 | `0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39` |
+| `config.json` | 655 | `69137736cab8b8903a07fe8afaafdda25aac55415a12a55d1bffa9f581abf959` |
+| `tokenizer_config.json` | 443 | `a1d6bc8734a6f635dc158508bef000f8e2e5a759c7d92f984b2c86e5ff53425b` |
+| `special_tokens_map.json` | 167 | `d05497f1da52c5e09554c0cd874037a083e1dc1b9cfd48034d1c717f1afc07a7` |
+| Итого | **487 352 505** | |
+
+Исполнение проверено на CPU с ONNX Runtime 1.23.2, Tokenizers 0.22.1 и NumPy 2.3.5. [Локальная установка](../07_release/Embedding-Installation-Guide.md), [benchmark](Embedding-Benchmark-Report.md).

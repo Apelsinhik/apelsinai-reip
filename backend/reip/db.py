@@ -35,6 +35,8 @@ _TABLES = (
     "ai_candidate",
     "ai_evidence",
     "ai_review",
+    "semantic_index",
+    "semantic_vector",
 )
 COUNT_FIELDS = ("processed", "accepted", "quarantined", "excluded")
 

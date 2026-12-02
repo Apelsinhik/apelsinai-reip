@@ -35,12 +35,15 @@ const localized: Record<string, string> = {
   pending: "Ожидает обработки",
   processed: "Обработано",
   skipped: "Пропущено",
-  reviewable: "Требует проверки",
-  conflict: "Конфликт",
+  evidence_validated: "Доказательство проверено",
+  extracted_candidate: "Недостаточно доказательств",
+  conflicting: "Конфликт",
   rejected: "Доказательство отклонено",
-  accept: "Подтверждено оператором",
-  correct: "Исправлено оператором",
+  accept: "Выбрано оператором",
+  correct: "Ручное уточнение",
   reject: "Отклонено оператором",
+  defer: "Конфликт оставлен открытым",
+  verify: "Оператор сверил внешний источник",
   model_unavailable:
     "Локальная Qwen недоступна. Кандидаты правил сохранены. Режим Fast Extraction доступен.",
   model_resource_limit:
@@ -64,6 +67,7 @@ const localized: Record<string, string> = {
   nonfactual_scope:
     "Цитата относится к плану, отрицанию, инструкции или другому объекту.",
   span_does_not_support_value: "Цитата не подтверждает значение.",
+  invalid_span_offsets: "Смещения не совпали с исходным текстом.",
   processing_error: "Обработка завершилась с ошибкой.",
   interrupted: "Обработка прервана перезапуском.",
 };
@@ -126,6 +130,10 @@ function CandidateCard({
 }) {
   const [note, setNote] = useState("");
   const [edit, setEdit] = useState(false);
+  const [verify, setVerify] = useState(false);
+  const [reference, setReference] = useState("");
+  const [checkedOn, setCheckedOn] = useState("");
+  const [externalEvidence, setExternalEvidence] = useState("");
   const [value, setValue] = useState(() =>
     JSON.stringify(candidate.normalized_value),
   );
@@ -139,9 +147,22 @@ function CandidateCard({
     try {
       const corrected =
         decision === "correct" ? (JSON.parse(value) as Value) : undefined;
-      await ai.review(run.id, candidate.id, decision, note, corrected);
+      await ai.review(
+        run.id,
+        candidate.id,
+        decision,
+        note,
+        corrected,
+        decision === "verify"
+          ? { reference, checked_on: checkedOn, evidence: externalEvidence }
+          : undefined,
+      );
       setEdit(false);
       setNote("");
+      setVerify(false);
+      setReference("");
+      setCheckedOn("");
+      setExternalEvidence("");
       onReview();
     } catch (cause) {
       setError(cause);
@@ -163,7 +184,7 @@ function CandidateCard({
               : "tag"
           }
         >
-          {localized[candidate.validation_status]}
+          {localized[candidate.evidence_state]}
         </span>
       </div>
       <p>
@@ -172,10 +193,16 @@ function CandidateCard({
           .map((method) => (method === "llm" ? "Qwen" : "правила"))
           .join(", ")}
       </p>
+      <p>Извлечено: {valueText(candidate.extracted_value)}</p>
       {sourceValue && <p>Исходное поле: {sourceValue.raw}</p>}
-      {candidate.reason && (
-        <p>{localized[candidate.reason] ?? candidate.reason}</p>
-      )}
+      {(candidate.conflict_reasons.length
+        ? candidate.conflict_reasons
+        : candidate.reason
+          ? [candidate.reason]
+          : []
+      ).map((reason) => (
+        <p key={reason}>{localized[reason] ?? reason}</p>
+      ))}
       {candidate.evidence.map((span) => (
         <blockquote key={span.start}>
           «{span.quote}»{" "}
@@ -192,8 +219,16 @@ function CandidateCard({
           <ul>
             {candidate.reviews.map((entry) => (
               <li key={entry.id}>
-                {localized[entry.decision]} · {valueText(entry.reviewed_value)}
+                Ручная проверка · {localized[entry.decision]} ·{" "}
+                {valueText(entry.reviewed_value)}
                 {entry.note && " · " + entry.note}
+                {entry.external_source && (
+                  <p>
+                    {entry.external_source.reference} ·{" "}
+                    {entry.external_source.checked_on} · «
+                    {entry.external_source.evidence}»
+                  </p>
+                )}
               </li>
             ))}
           </ul>
@@ -217,6 +252,34 @@ function CandidateCard({
                 onChange={(event) => setValue(event.target.value)}
               />
             </label>
+          )}
+          {verify && (
+            <div className="data-stack">
+              <label className="field">
+                <span>Внешний источник</span>
+                <input
+                  maxLength={500}
+                  value={reference}
+                  onChange={(event) => setReference(event.target.value)}
+                />
+              </label>
+              <label className="field">
+                <span>Дата сверки</span>
+                <input
+                  type="date"
+                  value={checkedOn}
+                  onChange={(event) => setCheckedOn(event.target.value)}
+                />
+              </label>
+              <label className="field">
+                <span>Доказательство из источника</span>
+                <textarea
+                  maxLength={1200}
+                  value={externalEvidence}
+                  onChange={(event) => setExternalEvidence(event.target.value)}
+                />
+              </label>
+            </div>
           )}
           <div className="ai-actions">
             <button
@@ -246,6 +309,32 @@ function CandidateCard({
               onClick={() => void submit("reject")}
             >
               Отклонить
+            </button>
+            {candidate.validation_status === "conflict" && (
+              <button
+                type="button"
+                className="button button--secondary"
+                disabled={busy}
+                onClick={() => void submit("defer")}
+              >
+                Оставить конфликт открытым
+              </button>
+            )}
+            <button
+              type="button"
+              className="button button--secondary"
+              disabled={
+                busy ||
+                (verify &&
+                  (!checkedOn ||
+                    reference.trim().length < 3 ||
+                    externalEvidence.trim().length < 3))
+              }
+              onClick={() => (verify ? void submit("verify") : setVerify(true))}
+            >
+              {verify
+                ? "Сохранить внешнюю сверку"
+                : "Добавить внешний источник"}
             </button>
           </div>
           {error instanceof SyntaxError ? (
@@ -279,6 +368,12 @@ function Result({
       {target.error_code && (
         <p className="notice" role="status">
           {localized[target.error_code] ?? target.error_code}
+        </p>
+      )}
+      {typeof target.measurements.processing_ms === "number" && (
+        <p className="panel-description">
+          Обработка:{" "}
+          {(target.measurements.processing_ms / 1000).toLocaleString("ru-RU")} с
         </p>
       )}
       {target.description && (
@@ -344,6 +439,7 @@ export default function AIEnrichment({ version }: { version: string }) {
     [version, selected],
   );
   const history = useApi(version + ":" + selected, loadHistory);
+  const model = useApi("ai-model", ai.model);
   const refreshHistory = useRef(history.retry);
   refreshHistory.current = history.retry;
 
@@ -403,6 +499,16 @@ export default function AIEnrichment({ version }: { version: string }) {
         title="Анализ описаний"
         action={<span className="tag">Experimental</span>}
       >
+        <DataView result={model}>
+          {(info) => (
+            <p className="panel-description">
+              Qwen:{" "}
+              {info.status === "configured"
+                ? "локальные файлы найдены. Целостность проверяется перед запуском."
+                : "локальные файлы отсутствуют. Доступны правила."}
+            </p>
+          )}
+        </DataView>
         <div className="ai-controls">
           <label className="field">
             <span>Строки источника</span>
@@ -480,6 +586,15 @@ export default function AIEnrichment({ version }: { version: string }) {
             {localized[run.status]} ·{" "}
             {run.targets.filter((x) => x.status !== "pending").length}/
             {run.targets.length}
+            {" · Вызовы LLM: "}
+            {run.llm_calls}
+            {run.finished_at &&
+              " · " +
+                (
+                  (Date.parse(run.finished_at) - Date.parse(run.created_at)) /
+                  1000
+                ).toLocaleString("ru-RU") +
+                " с"}
           </p>
         )}
         {run?.error_code && (
@@ -575,7 +690,7 @@ function ReviewedAttributes({ runId, row }: { runId: string; row: number }) {
             .find((item) => item.source_row === row)
             ?.candidates.flatMap((item) => {
               const review = item.reviews[0];
-              return review && review.decision !== "reject"
+              return review && review.reviewed_value !== null
                 ? [{ item, review }]
                 : [];
             }) ?? [];

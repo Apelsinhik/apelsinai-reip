@@ -25,6 +25,7 @@ from .db import check_database
 from .imports import ImportWorker
 from .imports import router as import_router
 from .research import router as research_router
+from .semantic import router as semantic_router
 from .storage import check_storage
 
 API_VERSION = "0.1.0"
@@ -282,6 +283,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(import_router)
     app.include_router(research_router)
     app.include_router(ai_router)
+    app.include_router(semantic_router)
     return app
 
 

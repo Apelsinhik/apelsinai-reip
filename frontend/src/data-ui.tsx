@@ -43,9 +43,26 @@ export function useApi<T>(
 }
 
 const errorMessages: Record<string, string> = {
+  embedding_unavailable: "Локальная модель E5 или её CPU runtime недоступны.",
+  embedding_busy:
+    "Идёт ещё одна тяжёлая операция. Повторите запрос после её завершения.",
+  embedding_integrity: "Проверка файлов модели E5 не прошла.",
+  embedding_resource_limit:
+    "Для модели не хватает доступного резерва памяти или диска.",
+  embedding_timeout: "Локальная модель не успела завершить обработку.",
+  embedding_runtime_error: "Локальный процесс E5 не смог обработать запрос.",
+  semantic_index_required: "Сначала постройте индекс выбранной версии.",
+  semantic_index_stale: "Обновите индекс выбранной версии.",
+  semantic_no_descriptions: "В наборе нет допущенных записей с описаниями.",
+  semantic_anchor_not_indexed:
+    "Для этой строки нет актуального вектора в индексе.",
+  semantic_source_not_permitted:
+    "Поиск доступен для допущенных синтетических версий.",
   ai_review_evidence: "Укажите основание для разрешения конфликта.",
   ai_review_note_required: "Укажите причину исправления.",
   ai_review_value: "Значение не подходит для выбранного атрибута.",
+  ai_review_source_required:
+    "Укажите внешний источник, дату сверки и подтверждающий фрагмент.",
   ai_review_already_resolved:
     "Сначала отклоните другое действующее решение для этого атрибута.",
   ai_source_not_permitted:

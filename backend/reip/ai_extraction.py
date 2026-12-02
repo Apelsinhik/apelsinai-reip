@@ -45,7 +45,13 @@ _ALTERNATIVE = re.compile(
 )
 _NONFACTUAL_YEAR = re.compile(
     r"\b(?:не\s+(?:был[аои]?\s+)?(?:построен\w*|возвед[её]н\w*|сдан\w*)|буд[еу]т|планиру\w*|"
-    r"предположительн\w*|возможн\w*|в\s+другом\s+(?:доме|корпусе))\b",
+    r"предположительн\w*|возможн\w*|неизвестно|не\s+подтвержд[её]н\w*|в\s+другом\s+(?:доме|корпусе))\b",
+    re.IGNORECASE,
+)
+_UNSUPPORTED_SCOPE = re.compile(
+    r"\b(?:не\s+подтвержд[её]н\w*|неизвестно|предположительн\w*|"
+    r"собираются\s+(?:установить|оборудовать|построить)|"
+    r"на\s+соседнем\s+объект\w*|подставь|сгенерируй|верни\s+(?:только|json))\b",
     re.IGNORECASE,
 )
 _ALIASES = {
@@ -125,7 +131,11 @@ def _year_candidates(text: str) -> list[dict]:
 
 
 def rules(text: str) -> dict[str, list[dict]]:
-    facts = text_candidates(text)
+    # Exclude unsupported contexts before they can block routing or corroborate an LLM.
+    eligible = "\n".join(
+        clause for clause in sentences(text) if not _UNSUPPORTED_SCOPE.search(clause)
+    )
+    facts = text_candidates(eligible)
     years = _year_candidates(text)
     facts.pop("built_year", None)
     if years:
@@ -138,6 +148,7 @@ def llm_targets(text: str, facts: dict) -> tuple[str, ...]:
         clause
         for sentence in sentences(text)
         if not UNSAFE.search(clause := normalize(sentence))
+        and not _UNSUPPORTED_SCOPE.search(clause)
     )
     return tuple(
         name
@@ -157,6 +168,11 @@ def candidates(
     text: str, facts: dict, original: dict, raw_response=None, targets=()
 ) -> list[dict]:
     rows = []
+    unsupported = [
+        (match.start(), match.end())
+        for match in SENTENCE.finditer(text)
+        if _UNSUPPORTED_SCOPE.search(match.group())
+    ]
     for matches in facts.values():
         for match in matches:
             if match.get("spans"):
@@ -169,6 +185,21 @@ def candidates(
             raise ValueError("invalid_model_response")
         rows.extend(validate_candidate(text, row, facts, []) for row in proposed)
 
+    for row in rows:
+        spans = row["spans"]
+        if any(
+            not 0 <= span["start"] < span["end"] <= len(text)
+            or text[span["start"] : span["end"]] != span["quote"]
+            for span in spans
+        ):
+            row.update(status="rejected", reason="invalid_span_offsets", spans=[])
+        elif any(
+            span["start"] < end and start < span["end"]
+            for span in spans
+            for start, end in unsupported
+        ):
+            row.update(status="rejected", reason="nonfactual_scope")
+
     result = []
     for name in ATTRIBUTE_NAMES:
         field = [row for row in rows if row["attribute"] == name]
@@ -179,13 +210,11 @@ def candidates(
         for supporting in values.values():
             primary = supporting[0]
             partial = original.get(name)
-            reason = (
-                "contradictory_values_in_text"
-                if len(values) > 1
-                else "contradicts_structured_value"
-                if partial and partial["normalized"] != primary["value"]
-                else None
-            )
+            reasons = []
+            if len(values) > 1:
+                reasons.append("contradictory_values_in_text")
+            if partial and partial["normalized"] != primary["value"]:
+                reasons.append("contradicts_structured_value")
             spans = {
                 (span["start"], span["end"]): span
                 for row in supporting
@@ -201,8 +230,9 @@ def candidates(
                     "mechanisms": sorted(
                         {source for row in supporting for source in row["sources"]}
                     ),
-                    "status": "conflict" if reason else "reviewable",
-                    "reason": reason,
+                    "status": "conflict" if reasons else "reviewable",
+                    "reason": reasons[0] if reasons else None,
+                    "conflict_reasons": reasons,
                     "spans": [spans[key] for key in sorted(spans)],
                 }
             )
@@ -216,6 +246,7 @@ def candidates(
                         "mechanisms": row["sources"],
                         "status": "rejected",
                         "reason": row.get("reason"),
+                        "conflict_reasons": [],
                         "spans": row["spans"],
                     }
                 )

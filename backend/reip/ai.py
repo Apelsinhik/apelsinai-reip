@@ -2,6 +2,7 @@
 
 import json
 from contextlib import ExitStack
+from datetime import date
 from threading import Event, Lock, Thread
 from time import perf_counter
 from typing import Annotated, Literal
@@ -14,10 +15,12 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 from . import ai_extraction as extraction
 from . import db
-from .config import Settings
+from .config import PROJECT_ROOT, Settings
 from .local_llm import (
     QWEN_4,
     RESEARCH_RSS_LIMIT,
+    RUNTIME,
+    ZIP_NAME,
     LocalInferenceError,
     LocalLlamaProvider,
     LocalResourceLimit,
@@ -54,11 +57,55 @@ class RunCommand(BaseModel):
         return sorted(rows)
 
 
+class ExternalSource(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    reference: str = Field(min_length=3, max_length=500)
+    checked_on: date
+    evidence: str = Field(min_length=3, max_length=1200)
+
+    @field_validator("checked_on")
+    @classmethod
+    def actual_date(cls, value: date) -> date:
+        if value > date.today():
+            raise ValueError("A source check cannot be dated in the future.")
+        return value
+
+
 class ReviewCommand(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    decision: Literal["accept", "correct", "reject"]
+    decision: Literal["accept", "correct", "reject", "defer", "verify"]
     value: str | int | float | bool | dict | None = None
     note: str | None = Field(default=None, max_length=500)
+    external_source: ExternalSource | None = None
+
+
+_REVIEW_STATES = {
+    "accept": "operator_selected",
+    "correct": "manual_clarification",
+    "reject": "rejected",
+    "defer": "conflicting",
+    "verify": "externally_verified",
+}
+
+
+def _candidate_state(candidate: dict) -> dict:
+    status = candidate["validation_status"]
+    evidence_state = {
+        "reviewable": "evidence_validated",
+        "conflict": "conflicting",
+        "rejected": "rejected",
+    }[status]
+    if status == "rejected" and candidate["reason"] in {
+        "missing_or_nonunique_span",
+        "span_does_not_support_value",
+    }:
+        evidence_state = "extracted_candidate"
+    latest = candidate["reviews"][0] if candidate["reviews"] else None
+    return {
+        **candidate,
+        "evidence_state": evidence_state,
+        "review_state": _REVIEW_STATES[latest["decision"]] if latest else None,
+    }
 
 
 def _admitted(version: db.Row) -> None:
@@ -122,6 +169,22 @@ def _same_intent(conn: db.Connection, row: db.Row, body: RunCommand) -> dict:
 @router.get("/ai/catalogue")
 def catalogue() -> dict:
     return {"version": extraction.CATALOGUE_VERSION, "types": extraction.CATALOGUES}
+
+
+@router.get("/ai/model")
+def model_health(request: Request) -> dict:
+    config = request.app.state.settings
+    root = config.ai_artifact_root or PROJECT_ROOT / "data"
+    present = (
+        (root / "ai-models" / QWEN_4.filename).is_file()
+        and (root / "ai-downloads" / ZIP_NAME).is_file()
+        and (root / "ai-runtime" / f"llama-{RUNTIME}").is_dir()
+    )
+    return {
+        "model": QWEN_4.repository,
+        "revision": QWEN_4.revision,
+        "status": "configured" if present else "missing",
+    }
 
 
 @router.post("/ai/runs", status_code=202)
@@ -233,11 +296,14 @@ def run_details(request: Request, run_id: UUID) -> dict:
         ).fetchall()
     return {
         **row,
+        "llm_calls": sum(target["llm_attempted"] for target in targets),
         "targets": [
             {
                 **target,
                 "candidates": [
-                    c for c in candidates if c["source_row"] == target["source_row"]
+                    _candidate_state(c)
+                    for c in candidates
+                    if c["source_row"] == target["source_row"]
                 ],
             }
             for target in targets
@@ -303,6 +369,16 @@ def review(
             raise _problem(
                 404, "ai_candidate_not_found", "No candidate has this identifier."
             )
+        if (body.decision == "verify") != (body.external_source is not None):
+            raise _problem(
+                422,
+                "ai_review_source_required",
+                "External verification requires a source reference, date and evidence.",
+            )
+        if body.decision == "defer" and candidate["validation_status"] != "conflict":
+            raise _problem(
+                422, "ai_review_not_conflicting", "Only a conflict can be deferred."
+            )
         value = None
         if body.decision == "accept":
             if candidate["validation_status"] == "rejected" or (
@@ -314,13 +390,18 @@ def review(
                     "Review the conflict and supply an explanation.",
                 )
             value = candidate["normalized_value"]
-        elif body.decision == "correct":
-            if not body.note:
+        elif body.decision in {"correct", "verify"}:
+            if body.decision == "correct" and not body.note:
                 raise _problem(
                     422, "ai_review_note_required", "Explain the correction."
                 )
             try:
-                value = extraction.normalized(candidate["attribute"], body.value)
+                chosen = (
+                    candidate["normalized_value"]
+                    if body.decision == "verify" and body.value is None
+                    else body.value
+                )
+                value = extraction.normalized(candidate["attribute"], chosen)
             except ValidationError:
                 raise _problem(
                     422,
@@ -328,14 +409,14 @@ def review(
                     "The correction is invalid for this attribute.",
                 ) from None
         if (
-            body.decision != "reject"
+            body.decision in {"accept", "correct", "verify"}
             and conn.execute(
                 """
             SELECT 1 FROM reip.ai_candidate sibling
             JOIN LATERAL (
                 SELECT decision FROM reip.ai_review WHERE candidate_id=sibling.id
                 ORDER BY created_at DESC,id DESC LIMIT 1
-            ) latest ON latest.decision IN ('accept','correct')
+            ) latest ON latest.decision IN ('accept','correct','verify')
             WHERE sibling.run_id=%s AND sibling.source_row=%s AND sibling.attribute=%s AND sibling.id<>%s
             LIMIT 1
             """,
@@ -349,14 +430,17 @@ def review(
             )
         return conn.execute(
             """
-            INSERT INTO reip.ai_review(candidate_id,decision,reviewed_value,note)
-            VALUES(%s,%s,%s,%s) RETURNING *
+            INSERT INTO reip.ai_review(candidate_id,decision,reviewed_value,note,external_source)
+            VALUES(%s,%s,%s,%s,%s) RETURNING *
             """,
             (
                 candidate_id,
                 body.decision,
                 Jsonb(value) if value is not None else None,
                 body.note,
+                Jsonb(body.external_source.model_dump(mode="json"))
+                if body.external_source
+                else None,
             ),
         ).fetchone()
 
@@ -590,8 +674,8 @@ class AIWorker:
                 candidate = conn.execute(
                     """
                     INSERT INTO reip.ai_candidate(run_id,source_row,attribute,extracted_value,
-                        normalized_value,mechanisms,validation_status,reason)
-                    VALUES(%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id
+                        normalized_value,mechanisms,validation_status,reason,conflict_reasons)
+                    VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id
                     """,
                     (
                         *args,
@@ -601,6 +685,7 @@ class AIWorker:
                         Jsonb(item["mechanisms"]),
                         item["status"],
                         item["reason"],
+                        Jsonb(item["conflict_reasons"]),
                     ),
                 ).fetchone()
                 for span in item["spans"]:

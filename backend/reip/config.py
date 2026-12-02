@@ -29,6 +29,14 @@ class Settings(BaseModel):
     data_dir: Path = PROJECT_ROOT / "data"
     frontend_origins: tuple[str, ...] = DEFAULT_FRONTEND_ORIGINS
     ai_artifact_root: Path | None = None
+    embedding_artifact_root: Path | None = None
+
+    @property
+    def embedding_dir(self) -> Path:
+        return (
+            self.embedding_artifact_root
+            or self.data_dir / "embedding-models" / "multilingual-e5-small"
+        )
 
     @field_validator("data_dir", mode="after")
     @classmethod
@@ -61,6 +69,11 @@ class Settings(BaseModel):
             ai_artifact_root=(
                 Path(os.path.abspath(PROJECT_ROOT / model_root))
                 if (model_root := configured("REIP_AI_ARTIFACT_ROOT"))
+                else None
+            ),
+            embedding_artifact_root=(
+                Path(os.path.abspath(PROJECT_ROOT / embedding_root))
+                if (embedding_root := configured("REIP_E5_ARTIFACT_ROOT"))
                 else None
             ),
             frontend_origins=(

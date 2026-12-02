@@ -165,10 +165,14 @@ const safeToken = (value: unknown) =>
     ? value
     : undefined;
 
-export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(
+  path: string,
+  init?: RequestInit,
+  timeout = 30_000,
+): Promise<T> {
   const signal = init?.signal
-    ? AbortSignal.any([init.signal, AbortSignal.timeout(30_000)])
-    : AbortSignal.timeout(30_000);
+    ? AbortSignal.any([init.signal, AbortSignal.timeout(timeout)])
+    : AbortSignal.timeout(timeout);
   let response: Response;
   try {
     response = await fetch(`${base}${path}`, {

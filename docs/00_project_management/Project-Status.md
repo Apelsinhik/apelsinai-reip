@@ -23,8 +23,10 @@
 | PHASE 05.1C | Product Preview технически принят. Исходная Git-история закрыта для публикации по результату Security Gate. [Сценарий UAT](../07_release/Manual-UAT-Guide.md). |
 | PHASE 05.1D | ACCEPTED по отчёту о публикации. Публичный baseline `57b5676d42b93916bfe932e1f610ee093a306748`. [Аудит](../04_data_governance/Public-Publication-Audit.md), [GitHub](https://github.com/Apelsinhik/apelsinai-reip). |
 | PHASE 05.1E | Предварительный статический аудит выполнен. [Замечания](Product-Backlog.md#замечания-аудита). |
-| PHASE 05.1F | Контрольная точка пройдена. Изолированный запуск, три команды, данные после перезапуска и регрессия проверены. [Отчёт](../07_release/Engineering-Consolidation-Report.md). |
-| PHASE 05.2A | Экспериментальный сценарий для десяти атрибутов квартир. Приёмка Product Owner открыта. [Проверки](../07_release/Hybrid-AI-Integration-Report.md). |
+| PHASE 05.1F | ACCEPTED. [Отчёт](../07_release/Engineering-Consolidation-Report.md). |
+| PHASE 05.2A | ACCEPTED AS EXPERIMENTAL VERTICAL SLICE. [Проверки](../07_release/Hybrid-AI-Integration-Report.md). |
+| PHASE 05.3 | Техническая контрольная точка пройдена. [Hardening](../07_release/AI-Hardening-Report.md). |
+| PHASE 05.4 | Проверен CPU-профиль E5 и синтетический контроль. Эксплуатационная оценка и Manual UAT открыты. [Benchmark](../05_ai_ml/Embedding-Benchmark-Report.md). |
 | Product AI Enrichment | No-Go для эксплуатации. Требуются независимая разметка и допущенный реальный эталон. |
 | Historical Dataset Integration | Blocked. Требуется подтверждённый допуск к историческому релизу. |
 | Manual UAT | Open. Часть ручных сценариев выполнена по информации Product Owner. |

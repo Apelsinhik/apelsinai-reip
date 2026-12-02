@@ -1,0 +1,18 @@
+# Optional Windows x64 CPU semantic runtime tested with Python 3.12.
+-r requirements.lock
+coloredlogs==15.0.1
+filelock==4.3.2
+flatbuffers==25.12.19
+fsspec==2026.9.0
+hf-xet==1.8.0
+huggingface-hub==1.33.0
+humanfriendly==10.0
+mpmath==1.3.0
+numpy==2.3.5
+onnxruntime==1.23.2
+protobuf==7.36.2
+pyreadline3==3.5.6; sys_platform == "win32"
+pyyaml==6.0.4
+sympy==1.14.0
+tokenizers==0.22.1
+tqdm==4.70.1

@@ -44,7 +44,7 @@ test("reviews competing AI evidence and reopens the persisted decision", async (
   await page.getByLabel("Строки источника").fill("1,3");
   await page.getByRole("button", { name: "Запустить анализ" }).click();
   await expect(
-    page.getByText("Анализ завершён · 2/2", { exact: true }),
+    page.getByText(/Анализ завершён · 2\/2 · Вызовы LLM: 0/),
   ).toBeVisible();
   await expect(
     page.getByText("У записи нет описания. Анализ пропущен."),
@@ -69,13 +69,13 @@ test("reviews competing AI evidence and reopens the persisted decision", async (
     .fill("Проверка синтетического доказательства");
   await year.getByRole("button", { name: "Подтвердить" }).click();
   await expect(
-    year.getByText("Подтверждено оператором · 1974", { exact: true }),
+    year.getByText("Выбрано оператором · 1974", { exact: true }),
   ).toBeVisible();
   await page.goto("/research/listings?version=" + version);
   await page.getByRole("button", { name: "Строка 1", exact: true }).click();
   await page.getByText("AI Enriched Attributes", { exact: true }).click();
   await expect(
-    page.getByText("Год постройки · 1974 · Подтверждено оператором"),
+    page.getByText("Год постройки · 1974 · Выбрано оператором"),
   ).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath("ai-enrichment-reviewed-record.png"),

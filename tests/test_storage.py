@@ -39,6 +39,8 @@ def test_interrupted_stage_is_recoverable(tmp_path: Path) -> None:
     abandoned = store.staging / str(version_id)
     abandoned.mkdir(parents=True)
     (abandoned / "part-000001.parquet").write_bytes(b"incomplete")
+    past = time.time() - 60
+    os.utime(abandoned, (past, past))
     assert store.discard_staging() == 1
     assert not abandoned.exists()
     with (

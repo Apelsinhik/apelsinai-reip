@@ -44,6 +44,8 @@ The gallery uses captures of the local application in Microsoft Edge with synthe
 | CSV Import Preview | [Source rows and column mapping](docs/assets/screenshots/csv-import-preview.png) |
 | Dataset Management | [Version profile and source](docs/assets/screenshots/datasets.png) |
 | Property Registry | [Registry table and controls](docs/assets/screenshots/registry.png) |
+| AI Enrichment | [Evidence conflicts and source review](docs/assets/screenshots/ai-hardening-review.png) |
+| Semantic Search | [Filtered search](docs/assets/screenshots/semantic-search-filtered.png) · [Potential comparables](docs/assets/screenshots/semantic-search-analogs.png) |
 | Property Record Details | [Normalized values, original fields, and provenance](docs/assets/screenshots/property-details.png) |
 | Data Quality | [Reconciliation and issue counts](docs/assets/screenshots/data-quality.png) |
 | Market Analytics | [Measures and distributions](docs/assets/screenshots/market-analytics.png) |
@@ -67,6 +69,10 @@ flowchart LR
 [Architecture](docs/03_architecture/Solution-Architecture.md) · [Diagrams](docs/03_architecture/Architecture-Diagrams.md) · [API catalog](docs/03_architecture/API-Catalogue.md) · [Architecture decisions](docs/03_architecture/Architecture-Decision-Records.md)
 
 ## Local AI engine · research
+
+**Semantic Search** uses a separate local CPU profile, multilingual-e5-small FP32 ONNX. Index up to 200 admitted synthetic descriptions per dataset version. Search in natural language, compare with a selected listing or find potential comparables using strict price, area, room, category and available region filters. [Installation](docs/07_release/Embedding-Installation-Guide.md), [user guide](docs/07_release/Semantic-Search-User-Guide.md), [measured benchmark](docs/05_ai_ml/Embedding-Benchmark-Report.md).
+
+The review panel distinguishes checked text evidence, unresolved conflicts, operator selection, manual clarification and operator-recorded external verification. [Evidence hardening report](docs/07_release/AI-Hardening-Report.md).
 
 The experimental **AI Enrichment** screen handles one to five synthetic apartment records. It shows rule-based proposals, optional on-demand local Qwen results, evidence spans and conflicts. Operator decisions are stored separately from the source fields. [User guide](docs/07_release/AI-User-Guide.md), [API](docs/03_architecture/AI-Enrichment-API.md), [integration results](docs/07_release/Hybrid-AI-Integration-Report.md).
 

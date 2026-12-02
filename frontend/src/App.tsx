@@ -11,6 +11,7 @@ import {
 import { Icon, type IconName } from "./icons";
 import ImportPage from "./ImportPage";
 import Registry from "./Registry";
+import SemanticSearch from "./SemanticSearch";
 
 const MarketAnalytics = lazy(() => import("./MarketAnalytics"));
 
@@ -20,6 +21,7 @@ const routes = {
   datasets: "/research/datasets",
   listings: "/research/listings",
   ai: "/research/ai",
+  semantic: "/research/semantic",
   quality: "/research/quality",
   analytics: "/research/analytics",
   settings: "/research/admin/access",
@@ -54,6 +56,12 @@ const pages: Record<Page, { title: string; intro: string; icon: IconName }> = {
       "Извлечение признаков квартир из синтетических описаний и ручная проверка доказательств.",
     icon: "registry",
   },
+  semantic: {
+    title: "Семантический поиск",
+    intro:
+      "Поиск по описаниям синтетических объявлений, сходству и строгим фильтрам.",
+    icon: "registry",
+  },
   quality: {
     title: "Качество данных",
     intro: "Результаты проверок и ошибки строк выбранной версии.",
@@ -75,7 +83,7 @@ const groups: { title: string; items: Page[] }[] = [
   { title: "Рабочая область", items: ["overview", "analytics"] },
   {
     title: "Данные",
-    items: ["sources", "datasets", "listings", "quality", "ai"],
+    items: ["sources", "datasets", "listings", "quality", "ai", "semantic"],
   },
 ];
 
@@ -433,13 +441,22 @@ export default function App() {
       {(page === "listings" ||
         page === "quality" ||
         page === "analytics" ||
-        page === "ai") && (
+        page === "ai" ||
+        page === "semantic") && (
         <VersionScope mode="scoped">
           {(dataset) => {
             const version = dataset.dataset_version_id;
             if (page === "listings")
               return <Registry key={version} version={version} />;
             if (page === "quality") return <DataQuality version={version} />;
+            if (page === "semantic")
+              return dataset.dataset_class === "synthetic" ? (
+                <SemanticSearch key={version} version={version} />
+              ) : (
+                <p className="notice">
+                  Поиск доступен для синтетических наборов.
+                </p>
+              );
             if (page === "ai")
               return dataset.dataset_class === "synthetic" ? (
                 <AIEnrichment key={version} version={version} />
