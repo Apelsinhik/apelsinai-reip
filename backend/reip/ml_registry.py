@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 import psutil
 import psycopg
 from fastapi import APIRouter, HTTPException, Request
+from psycopg import sql
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -33,6 +34,17 @@ TIME_LIMIT = 60
 THREADS = 2
 WORKER_LOCK = 82450812
 MAX_OUTPUT = 16 * 1024**2
+WORKLOADS = {
+    "ml_experiment": "backend.reip.ml_compute",
+    "math_execution": "backend.reip.math_compute",
+}
+
+
+def queue_size(conn):
+    return conn.execute("""SELECT
+        (SELECT count(*) FROM reip.ml_experiment WHERE status IN ('queued','running')) +
+        (SELECT count(*) FROM reip.math_execution WHERE status IN ('queued','running')) AS n
+        """).fetchone()["n"]
 
 
 class Experiment(BaseModel):
@@ -130,12 +142,7 @@ def create(request: Request, body: Experiment):
         conn.execute("SELECT pg_advisory_xact_lock(82450813)")
         entry = active_dataset(conn, body.feature_dataset_id)
         definitions = eligible_definitions(entry, command)
-        if (
-            conn.execute(
-                "SELECT count(*) AS n FROM reip.ml_experiment WHERE status IN ('queued','running')"
-            ).fetchone()["n"]
-            >= 5
-        ):
+        if queue_size(conn) >= 5:
             raise _problem(409, "ml_queue_full", "The local ML queue is full.")
         snapshot = {
             **command,
@@ -234,39 +241,61 @@ class MLWorker:
                         "SELECT pg_try_advisory_lock(%s) AS held", (WORKER_LOCK,)
                     ).fetchone()["held"]:
                         if pending_recovery:
-                            lease.execute("""
-                                UPDATE reip.ml_experiment
-                                SET status=CASE WHEN stop_requested THEN 'stopped' ELSE 'failed' END,
-                                  error_code=CASE WHEN stop_requested THEN NULL ELSE 'ml_worker_interrupted' END,
-                                  finished_at=now() WHERE status='running'
-                                """)
+                            for table in WORKLOADS:
+                                lease.execute(
+                                    sql.SQL("""
+                                    UPDATE reip.{}
+                                    SET status=CASE WHEN stop_requested THEN 'stopped' ELSE 'failed' END,
+                                      error_code=CASE WHEN stop_requested THEN NULL ELSE %s END,
+                                      finished_at=now() WHERE status='running'
+                                    """).format(sql.Identifier(table)),
+                                    (
+                                        "ml_worker_interrupted"
+                                        if table == "ml_experiment"
+                                        else "math_worker_interrupted",
+                                    ),
+                                )
                             pending_recovery = False
                         lease.commit()
                         candidate = lease.execute("""
-                            SELECT id FROM reip.ml_experiment WHERE status='queued'
-                            ORDER BY created_at,id LIMIT 1
+                            SELECT id,workload FROM (
+                                SELECT id,created_at,'ml_experiment' AS workload FROM reip.ml_experiment WHERE status='queued'
+                                UNION ALL
+                                SELECT id,created_at,'math_execution' AS workload FROM reip.math_execution WHERE status='queued'
+                            ) jobs ORDER BY created_at,id LIMIT 1
                             """).fetchone()
                         lease.commit()
                         if candidate:
-                            self._execute(candidate["id"])
+                            if candidate["workload"] == "math_execution":
+                                from .math_registry import execute_worker
+
+                                execute_worker(self, candidate["id"])
+                            else:
+                                self._execute(candidate["id"])
                         else:
                             self.halt.wait(1)
                     else:
                         self.halt.wait(1)
-            except (psycopg.Error, StorageError):
+            except psycopg.Error:
+                pending_recovery = True
+                self.halt.wait(1)
+            except StorageError:
                 self.halt.wait(1)
             self.halt.wait(0.25)
 
-    def _cancelled(self, identity):
+    def _cancelled(self, identity, table="ml_experiment"):
         if self.halt.is_set():
             return True
         with db.connect(self.url) as conn:
             row = conn.execute(
-                "SELECT stop_requested FROM reip.ml_experiment WHERE id=%s", (identity,)
+                sql.SQL("SELECT stop_requested FROM reip.{} WHERE id=%s").format(
+                    sql.Identifier(table)
+                ),
+                (identity,),
             ).fetchone()
         return not row or row["stop_requested"]
 
-    def _process(self, identity, payload):
+    def _process(self, identity, payload, table="ml_experiment"):
         started, peak = monotonic(), 0
         usage = {
             "seconds": 0.0,
@@ -300,7 +329,7 @@ class MLWorker:
                 source.write(canonical(payload))
                 source.seek(0)
                 with subprocess.Popen(
-                    [sys.executable, "-m", "backend.reip.ml_compute"],
+                    [sys.executable, "-m", WORKLOADS[table]],
                     cwd=PROJECT_ROOT,
                     env=env,
                     stdin=source,
@@ -312,7 +341,7 @@ class MLWorker:
                     descendants = {}
                     try:
                         while child.poll() is None:
-                            if self._cancelled(identity):
+                            if self._cancelled(identity, table):
                                 raise LimitReached("ml_stop_requested")
                             try:
                                 descendants.update(

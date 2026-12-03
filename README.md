@@ -183,3 +183,7 @@ The Saint Petersburg pilot serves a local OpenStreetMap / Protomaps PMTiles extr
 ## Research Studio and Machine Learning Lab
 
 Feature Engineering Studio publishes immutable analytical versions in local Parquet with a checksum and lineage manifest. The lab runs CPU-only K-Means, Dummy, Linear and Ridge on synthetic apartments, houses and land parcels. It saves experiment metrics and model manifests and compares regressors on identical grouped splits. [User guide](docs/07_release/ML-User-Guide.md) · [Feature dataset screenshot](docs/assets/screenshots/phase081-feature-dataset.png) · [Regression screenshot](docs/assets/screenshots/phase082-ridge.png)
+
+## Mathematical Model Builder
+
+The local Research Edition supports fixed-version formulas, weighted indices, adjustments, scenarios and one-factor sensitivity. It uses admitted Feature Datasets, the shared compute queue and reproducible Parquet results. [User guide](docs/07_release/Mathematical-Model-Builder-User-Guide.md) · [Engineering report](docs/07_release/Mathematical-Model-Builder-Report.md)

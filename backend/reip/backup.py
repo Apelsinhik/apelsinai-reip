@@ -147,6 +147,23 @@ def _parquet(conn: db.Connection) -> tuple[list[dict], dict[str, int]]:
                     "bytes": artifact["size_bytes"],
                 }
             )
+    if conn.execute("SELECT to_regclass('reip.math_execution') AS relation").fetchone()[
+        "relation"
+    ]:
+        for row in conn.execute(
+            "SELECT id,artifact FROM reip.math_execution WHERE status='completed' ORDER BY id"
+        ):
+            expected = f"versions/{row['id']}/{_part_name(1)}"
+            artifact = row["artifact"]
+            if artifact["relative_path"] != expected:
+                raise StorageError("Unexpected mathematical result artifact path")
+            manifest.append(
+                {
+                    "path": expected,
+                    "sha256": artifact["sha256"],
+                    "bytes": artifact["size_bytes"],
+                }
+            )
     return manifest, counts
 
 
@@ -481,6 +498,7 @@ def restore(identity: UUID) -> dict:
             url, storage, snapshot["analytics"], snapshot["configuration"]
         )
         feature_checked, experiment_checked = _verify_studies(url, storage)
+        math_checked = _verify_math(url, storage)
         return {
             "trial": trial.name,
             "seconds": round(perf_counter() - started, 3),
@@ -489,6 +507,7 @@ def restore(identity: UUID) -> dict:
             "api_versions_checked": registry_checked,
             "feature_versions_checked": feature_checked,
             "experiments_checked": experiment_checked,
+            "mathematical_results_checked": math_checked,
             "loss_at_snapshot_rows": 0,
             "applied_migrations": applied,
         }
@@ -589,6 +608,25 @@ def _verify_studies(url: str, storage: Path) -> tuple[int, int]:
             ):
                 raise StorageError("Restored experiment artifact did not reconcile")
     return len(features), len(experiments)
+
+
+def _verify_math(url: str, storage: Path) -> int:
+    from .feature_sources import digest
+    from .math_registry import result_rows
+
+    with db.connect(url) as conn:
+        results = conn.execute(
+            "SELECT * FROM reip.math_execution WHERE status='completed' ORDER BY id"
+        ).fetchall()
+        for row in results:
+            manifest = row["result"]["manifest"]
+            if (
+                digest(row["command"]) != row["request_sha256"]
+                or digest(result_rows(storage, row)) != manifest["rows_sha256"]
+                or manifest["artifact_sha256"] != row["artifact"]["sha256"]
+            ):
+                raise StorageError("Restored mathematical execution did not reconcile")
+        return len(results)
 
 
 def main() -> int:

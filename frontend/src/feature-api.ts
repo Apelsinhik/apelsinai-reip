@@ -9,6 +9,7 @@ export type Definition = {
   unit: string | null;
   category: string;
   description: string;
+  data_type: "number" | "text" | "boolean";
   property_types: Segment[];
   purpose: "predictor" | "description" | "target";
   expression?: string;

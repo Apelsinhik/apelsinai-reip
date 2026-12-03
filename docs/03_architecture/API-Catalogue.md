@@ -140,3 +140,17 @@ API-представление задания в Research включает `job_
 | GET /features/datasets · GET /features/datasets/{id} | Реестр и профиль. offset для постраничного чтения, export=true для допущенного JSON |
 | POST /ml/experiments · GET /ml/experiments?feature_dataset_id={id} | Постановка задания и список экспериментов одного Feature Dataset |
 | GET /ml/experiments/{id} · POST /ml/experiments/{id}/stop | Состояние, отчёт, публичная часть манифеста и управляемая остановка |
+
+## Mathematical Model Builder
+
+| Путь от /api/v1/research/math | Метод и семантика |
+|---|---|
+| /definitions | GET реестр. POST новая модель |
+| /definitions/preview | POST типизированная проверка и расчёт до 12 строк |
+| /definitions/{id} | GET история состояний и замороженное определение |
+| /definitions/{family}/versions | POST новая версия модели |
+| /definitions/{id}/status | POST техническое подтверждение, review или архив |
+| /scenarios · /scenarios/{family}/versions | GET версии модели. POST исходный сценарий или новая версия |
+| /executions | GET история по definition_id. POST одиночный, групповой, пакетный, сценарный, сравнительный расчёт или чувствительность |
+| /executions/{id} · /executions/{id}/stop | GET состояние и профиль. POST остановка |
+| /executions/{id}/rows | GET страницы по 60 строк. export=json или export=csv при действующем допуске |

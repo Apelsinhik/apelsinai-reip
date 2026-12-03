@@ -684,7 +684,8 @@ code {
   font-weight: 650;
 }
 .field input,
-.field select {
+.field select,
+.field textarea {
   min-width: 0;
   min-height: 40px;
   padding: 6px 9px;
@@ -753,6 +754,24 @@ code {
 
 .studio-plot {
   height: 340px;
+}
+
+.math-factor {
+  border: 1px solid #d4dde1;
+  border-radius: 0.5rem;
+  margin: 1rem 0;
+  padding: 0.75rem;
+}
+
+.math-factor legend {
+  padding: 0 0.45rem;
+}
+
+.math-code {
+  max-height: 20rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .form-actions,
 .job-heading,

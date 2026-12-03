@@ -92,3 +92,7 @@ OpenStreetMap / Protomaps PMTiles и локальные MapLibre-ресурсы 
 ## PHASE 08 — Исследовательская архитектура
 
 Feature Engineering использует существующие реестры импорта, AI-решений и Spatial Analytics. Parquet хранит версию признаков, PostgreSQL хранит происхождение и состояние, DuckDB проверяет чтение. Реестр ML запускает локальный CPU-процесс под общей ресурсной блокировкой. [Архитектура ML](../05_ai_ml/ML-Experiment-Architecture.md) · [Методика](../05_ai_ml/Feature-Dataset-Methodology.md)
+
+## PHASE 08.3 · Математические модели
+
+Модуль использует Feature Dataset, общие хранилище, очередь и лексический анализатор. Расчёты и сценарии дописываются в реестр. Эмпирические шкалы кандидатов в предикторы используют закреплённый train успешно завершённого эксперимента. [Реестр](Model-Registry-Architecture.md) · [Язык формул](Mathematical-Expression-Specification.md)

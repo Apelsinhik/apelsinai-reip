@@ -28,6 +28,7 @@ from .feature_data import router as feature_router
 from .gis import router as gis_router
 from .imports import ImportWorker
 from .imports import router as import_router
+from .math_registry import router as math_router
 from .ml_registry import MLWorker
 from .ml_registry import router as ml_router
 from .research import router as research_router
@@ -300,6 +301,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(gis_spatial.router)
     app.include_router(feature_router)
     app.include_router(ml_router)
+    app.include_router(math_router)
     return app
 
 

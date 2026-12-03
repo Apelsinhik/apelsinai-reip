@@ -153,6 +153,212 @@ def test_feature_dataset_parquet_round_trip(spatial):
     assert spatial.get(url + "/catalogue").raise_for_status().json()["builtins"]
 
 
+def _math_control(spatial, *, admission=None):
+    fixture = (FIXTURES / "phase07_map.csv").read_text(encoding="utf-8")
+    identity = read_version(
+        spatial, admission, content=fixture.replace("GIS-", uuid4().hex + "-").encode()
+    )
+    entry = (
+        spatial.post(
+            API + "/features/datasets",
+            json={
+                "dataset_version_id": identity,
+                "property_type": "apartment",
+                "feature_ids": ["area_m2", "offer_price"],
+            },
+        )
+        .raise_for_status()
+        .json()
+    )
+    return identity, {
+        "name": "Контрольная формула",
+        "model_type": "formula",
+        "feature_dataset_id": entry["id"],
+        "property_type": "apartment",
+        "features": ["area_m2"],
+        "expression": "area_m2 * factor",
+        "output_unit": "m²",
+        "parameters": {"factor": {"value": 2.0, "minimum": 1, "maximum": 4}},
+    }
+
+
+def _wait_math(client, identity):
+    url = f"{API}/math/executions/{identity}"
+    deadline = monotonic() + 25
+    while monotonic() < deadline:
+        job = client.get(url).raise_for_status().json()
+        if job["status"] in {"completed", "failed", "stopped"}:
+            assert job["status"] == "completed", job["error_code"]
+            return job
+        sleep(0.08)
+    pytest.fail("Math calculation timed out")
+
+
+def test_math_registry_idempotence_version_and_comparison(spatial):
+    from backend.reip.storage import ArtifactStore
+
+    _, model = _math_control(spatial)
+    root = API + "/math"
+    invalid = spatial.post(
+        root + "/definitions/preview", json={**model, "output_unit": "m"}
+    )
+    assert invalid.json()["code"] == "math_output_unit_mismatch"
+    leaking = spatial.post(
+        root + "/definitions",
+        json={
+            "definition": {
+                **model,
+                "features": ["offer_price"],
+                "purpose": "predictive",
+                "expression": "offer_price",
+                "currency": "RUB",
+                "output_unit": "RUB",
+            }
+        },
+    )
+    assert leaking.json()["code"] == "ml_feature_leakage"
+    first = (
+        spatial.post(root + "/definitions", json={"definition": model, "draft": True})
+        .raise_for_status()
+        .json()
+    )
+    request = {"definition_id": first["id"], "source_rows": [1]}
+    assert spatial.post(root + "/executions", json=request).status_code == 409
+    decision = {
+        "status": "validated",
+        "author": "Tester",
+        "note": "Independent example",
+    }
+    assert (
+        spatial.post(root + "/definitions/" + first["id"] + "/status", json=decision)
+        .raise_for_status()
+        .json()["status"]
+        == "validated"
+    )
+    second = (
+        spatial.post(
+            root + "/definitions/" + first["model_id"] + "/versions",
+            json={"definition": {**model, "expression": "area_m2 * 3"}},
+        )
+        .raise_for_status()
+        .json()
+    )
+    assert second["version"] == 2 and second["id"] != first["id"]
+    assert (
+        spatial.get(root + "/definitions/" + first["id"]).json()["definition_sha256"]
+        == first["definition_sha256"]
+    )
+    with ArtifactStore(spatial.app.state.settings.data_dir).inference_slot():
+        queued = (
+            spatial.post(root + "/executions", json=request).raise_for_status().json()
+        )
+        assert queued["status"] == "queued"
+        assert (
+            spatial.post(root + "/executions/" + queued["id"] + "/stop").json()[
+                "status"
+            ]
+            == "stopped"
+        )
+    main = spatial.post(root + "/executions", json=request).raise_for_status().json()
+    result = _wait_math(spatial, main["id"])
+    assert result["result"]["report"]["mean"] == 108.0
+    replay = spatial.post(root + "/executions", json=request).raise_for_status().json()
+    assert replay["reused"] and replay["id"] == main["id"]
+    assert (
+        "108.0"
+        in spatial.get(root + "/executions/" + main["id"] + "/rows?export=csv").text
+    )
+    options = []
+    for scenario in (
+        {"name": "Base", "kind": "baseline"},
+        {"name": "Raised", "kind": "alternative", "parameters": {"factor": 3.0}},
+    ):
+        options.append(
+            spatial.post(
+                root + "/scenarios",
+                json={"definition_id": first["id"], "scenario": scenario},
+            )
+            .raise_for_status()
+            .json()
+        )
+    contrast = (
+        spatial.post(
+            root + "/executions",
+            json={
+                **request,
+                "scenario_id": options[0]["id"],
+                "alternative_id": options[1]["id"],
+            },
+        )
+        .raise_for_status()
+        .json()
+    )
+    difference = _wait_math(spatial, contrast["id"])["result"]["report"]["comparison"]
+    assert (
+        difference["mean_delta"] == 54
+        and difference["examples"][0]["relative_pct"] == 50
+    )
+    sensitivity = (
+        spatial.post(
+            root + "/executions",
+            json={
+                **request,
+                "sweeps": [
+                    {
+                        "field": "parameters",
+                        "key": "factor",
+                        "minimum": 1,
+                        "maximum": 3,
+                        "step": 1,
+                    }
+                ],
+            },
+        )
+        .raise_for_status()
+        .json()
+    )
+    effects = _wait_math(spatial, sensitivity["id"])["result"]["report"]["sensitivity"][
+        0
+    ]
+    assert [item["absolute"] for item in effects["points"]] == [-54, 0, 54]
+    assert (
+        spatial.post(
+            root + "/definitions/" + first["id"] + "/status",
+            json={**decision, "status": "reviewed"},
+        ).json()["status"]
+        == "reviewed"
+    )
+
+
+def test_math_read_execute_and_export_lose_source_permission(spatial):
+    admission = {
+        "source_name": "Synthetic math fixture",
+        "acquired_on": date.today().isoformat(),
+        "provenance": "Independent authored synthetic records",
+        "usage_basis": "Local authority test",
+        "attest_local": True,
+    }
+    source, model = _math_control(spatial, admission=admission)
+    root = API + "/math"
+    definition = (
+        spatial.post(root + "/definitions", json={"definition": model})
+        .raise_for_status()
+        .json()
+    )
+    command = {"definition_id": definition["id"], "source_rows": [1]}
+    job = spatial.post(root + "/executions", json=command).raise_for_status().json()
+    completed = _wait_math(spatial, job["id"])
+    assert completed["export_allowed"] is False
+    assert (
+        spatial.get(root + "/executions/" + job["id"] + "/rows?export=json").status_code
+        == 403
+    )
+    spatial.post(f"{API}/datasets/{source}/revoke-local-admission").raise_for_status()
+    assert spatial.get(root + "/executions/" + job["id"]).status_code == 403
+    assert spatial.get(root + "/executions/" + job["id"] + "/rows").status_code == 403
+    assert spatial.post(root + "/executions", json=command).status_code == 403
+
+
 def test_spatial_projection_bounds_filters_and_ordinary_registry(spatial):
     identifier = read_version(spatial)
     assert spatial.get(GIS + "/status").json()["status"] == "ready"

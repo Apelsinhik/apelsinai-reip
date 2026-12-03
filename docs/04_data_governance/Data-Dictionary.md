@@ -154,3 +154,13 @@
 | reip.feature_dataset | ID, исходная версия, тип объекта, recipe_sha256, манифест, Parquet, профиль |
 | Feature Dataset Parquet | source_row, внутренние поля группы, даты, валюты и цены, типизированные аналитические колонки |
 | reip.ml_experiment | ID, Feature Dataset, параметризованная команда, статус, метрики, SHA-256 артефакта, ресурсы, время |
+
+## PHASE 08.3
+
+| Сущность | Атрибуты |
+|---|---|
+| reip.math_definition | Model ID, версия, Feature Dataset ID, JSON определения и SHA-256 |
+| reip.math_event | Версия модели, состояние, автор, примечание и время |
+| reip.math_scenario | Scenario ID, версия, версия модели и JSON предположений |
+| reip.math_execution | Execution ID, источники, команда, ключ повтора, прогресс, ресурсы, профиль и манифест |
+| Parquet результата | Номер строки, числовое или категориальное значение, JSON с диагностикой, вкладами и дельтой |

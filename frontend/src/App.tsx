@@ -17,6 +17,7 @@ const MarketAnalytics = lazy(() => import("./MarketAnalytics"));
 const GisStudio = lazy(() => import("./GisStudio"));
 const FeatureStudio = lazy(() => import("./FeatureStudio"));
 const MachineLearningLab = lazy(() => import("./MachineLearningLab"));
+const MathBuilder = lazy(() => import("./MathBuilder"));
 
 const routes = {
   overview: "/research/overview",
@@ -30,6 +31,7 @@ const routes = {
   gis: "/research/gis",
   features: "/research/features",
   ml: "/research/ml",
+  math: "/research/math",
   settings: "/research/admin/access",
 } as const;
 
@@ -95,6 +97,11 @@ const pages: Record<Page, { title: string; intro: string; icon: IconName }> = {
       "Локальные эксперименты на синтетических данных и сравнение результатов.",
     icon: "analytics",
   },
+  math: {
+    title: "Конструктор математических моделей",
+    intro: "Формулы, индексы, сценарии и анализ чувствительности.",
+    icon: "analytics",
+  },
   settings: {
     title: "Настройки",
     intro: "Диагностика сервисов локальной исследовательской среды.",
@@ -104,7 +111,7 @@ const pages: Record<Page, { title: string; intro: string; icon: IconName }> = {
 
 const groups: { title: string; items: Page[] }[] = [
   { title: "Рабочая область", items: ["overview", "analytics", "gis"] },
-  { title: "Исследования", items: ["features", "ml"] },
+  { title: "Исследования", items: ["features", "ml", "math"] },
   {
     title: "Данные",
     items: ["sources", "datasets", "listings", "quality", "ai", "semantic"],
@@ -458,6 +465,17 @@ export default function App() {
         <StatusPage page={page} />
       )}
       {page === "sources" && <ImportPage />}
+      {page === "math" && (
+        <Suspense
+          fallback={
+            <p className="notice" role="status">
+              Загружаем конструктор…
+            </p>
+          }
+        >
+          <MathBuilder />
+        </Suspense>
+      )}
       {page === "ml" && (
         <Suspense
           fallback={

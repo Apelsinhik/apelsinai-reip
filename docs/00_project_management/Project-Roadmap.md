@@ -79,4 +79,50 @@ PHASE 08 · Proposed. После приёмки определить контр�
 
 ## PHASE 08.1 и 08.2A
 
-Инженерный срез реализован и проверен на синтетике. Feature Engineering Studio связывает определения, версии, снимки признаков и их источники. Machine Learning Lab сохраняет измеряемые CPU-эксперименты. Ручная приёмка открыта. Для рыночного сравнения требуется согласованный допущенный корпус. PHASE 08.3 остаётся предложением. [Отчёт студии](../07_release/Feature-Engineering-Studio-Report.md) · [План 08.3](../07_release/ML-User-Guide.md#предложение-для-phase-083)
+Инженерный срез реализован и проверен на синтетике. Feature Engineering Studio связывает определения, версии, снимки признаков и их источники. Machine Learning Lab сохраняет измеряемые CPU-эксперименты. Ручная приёмка открыта. Для рыночного сравнения требуется согласованный допущенный корпус. Для PHASE 08.3 утверждён переход к инженерной реализации. [Отчёт студии](../07_release/Feature-Engineering-Studio-Report.md) · [План 08.3](../07_release/ML-User-Guide.md#предложение-для-phase-083)
+
+## Актуальная последовательность развития
+
+| Этап | Направление | Статус |
+|---|---|---|
+| 00–03 | Discovery и архитектура | Engineering Complete, принято |
+| 04 | Data Engineering Platform | Engineering Complete, инженерная база принята |
+| 05 | Hybrid AI и Semantic Intelligence | Экспериментальная реализация |
+| 05.5 | Product AI Quality Acceptance | Open |
+| 06.0–06.2 | Universal Real Estate Model | Engineering Complete, принят с условиями |
+| 06.3 | Real Market Data Connectors | Внешняя зависимость |
+| 07.0–07.5 | GIS и Spatial Intelligence | Инженерная база реализована |
+| 08.0 | Historical ITMO Research Reproduction | Blocked |
+| 08.1 | Feature Engineering Studio | Инженерная база принята |
+| 08.2A | Machine Learning Foundation | Инженерная база принята |
+| 08.3 | Mathematical Model Builder | Текущая поставка, ручная приёмка открыта |
+| PILOT | Real Data Pilot | Ожидается допуск источников |
+| 08.2B | Advanced Machine Learning | Planned |
+| 09.0 | Market Monitoring | Planned |
+| 09.1 | Reporting и Analytical Property Passport | Planned |
+| 09.2 | Hybrid Computing | Planned |
+| 10 | APELSINAI Product Starter Kit Integration | Planned |
+| 11 | System Testing & Acceptance | Planned |
+| 12 | APELSINAI / REIP v1.0 | Planned |
+| 13 | Executive Portfolio Case | Planned |
+
+Engineering Complete фиксирует статус инженерной реализации. Эксплуатационная и продуктовая приёмка имеют собственные решения. [План пилота и дальнейших этапов](../07_release/Mathematical-Model-Builder-Report.md#последующие-этапы)
+
+## PHASE 10 · Brownfield-интеграция APELSINAI Product Starter Kit
+
+Приняты BM-01 Native Brand и исходный уровень Level 2 Visual System Integration. Целевой Level 3 Full Design System Integration зависит от совместимости. Ориентир по версии Starter Kit — 1.0.0-rc.1 из описания владельца. Реальная версия, состав, лицензии и права публикации проверяются в 10.0. Мастер-комплект остаётся отдельной зависимостью. [Визуальный эталон, указанный владельцем](https://davydov.vercel.app/contact)
+
+| Подэтап | Объём |
+|---|---|
+| 10.0 | Аудит версии, React, TypeScript, Vite, зависимостей, шрифтов, лицензий и прав публикации |
+| 10.1 | Матрица соответствия и сравнение REIP со Starter Kit, план перехода и риски |
+| 10.2 | BM-01, оригинальный логотип, favicon, название, фирменная подпись и лейблы |
+| 10.3 | Оригинальные токены, типографика, шрифты, отступы, границы, темы и состояния |
+| 10.4 | Application Shell, header, sidebar, footer, навигация, ProductConfig и метаданные |
+| 10.5 | Экраны обзора, импорта, наборов, реестра и карточки, качества, аналитики, AI, поиска, GIS, кадастра, Heatmap, пространственных расчётов, признаков, ML, математического конструктора, мониторинга, отчётов и настроек |
+| 10.6 | ECharts, карты, легенды, результаты кластеризации и регрессии, индексы, сценарии и чувствительность |
+| 10.7 | Brand Compliance для токенов, компонентов, лейблов и допустимых визуальных отклонений |
+| 10.8 | До и после, визуальная регрессия, адаптивность, клавиатура, фокус и контраст |
+| 10.9 | Матрица соответствия, функциональная и визуальная приёмка, совместимость с Starter Kit |
+
+Браунфилд сохраняет FastAPI, React, TypeScript, Vite, PostgreSQL/PostGIS, DuckDB/Parquet, Qwen3-4B, E5, llama.cpp, ONNX Runtime, MapLibre, OpenStreetMap, Protomaps и PMTiles. Сохраняются API, модель данных, бизнес-логика, лаборатории, резервирование, тесты и Public Security Gate. Состав интегрируемых пакетов определяется после аудита и проверки прав.

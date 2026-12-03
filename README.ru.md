@@ -61,3 +61,7 @@ GIS Studio управляет локальными GeoJSON-слоями, пок�
 ## Feature Engineering Studio и Machine Learning Lab
 
 Студия рассчитывает признаки, валидирует формулы, показывает качество и сохраняет аналитический набор в локальном Parquet. Лаборатория выполняет K-Means, Dummy, Linear и Ridge на допущенной синтетике квартир, домов и участков. Приложение сохраняет метрики, манифесты и историю сравнений. [Руководство](docs/07_release/ML-User-Guide.md) · [Каталог в приложении](docs/assets/screenshots/phase081-feature-catalogue.png) · [Кластеры](docs/assets/screenshots/phase082-kmeans.png)
+
+## Конструктор математических моделей
+
+Версионируемые формулы, взвешенные индексы, корректировки, сценарии и чувствительность доступны на допущенных Feature Dataset. Результаты хранятся локально и открываются из реестра. [Руководство](docs/07_release/Mathematical-Model-Builder-User-Guide.md) · [Инженерный отчёт](docs/07_release/Mathematical-Model-Builder-Report.md)

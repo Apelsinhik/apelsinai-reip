@@ -63,6 +63,10 @@ _TABLES = (
     "feature_formula",
     "feature_dataset",
     "ml_experiment",
+    "math_definition",
+    "math_event",
+    "math_scenario",
+    "math_execution",
 )
 COUNT_FIELDS = ("processed", "accepted", "quarantined", "excluded")
 
