@@ -43,6 +43,23 @@ export function useApi<T>(
 }
 
 const errorMessages: Record<string, string> = {
+  monitoring_not_admitted:
+    "Источнику требуется действующий допуск к локальной аналитике.",
+  monitoring_row_limit:
+    "Выбранная серия превышает предел в 10 000 исходных строк.",
+  monitoring_base_period:
+    "Укажите начало одного из отображаемых интервалов как базу.",
+  comparison_period_unknown: "Укажите начало второго сравниваемого интервала.",
+  monitoring_grid_limit: "Увеличьте ячейку или сузьте границы анализа.",
+  snapshot_conflict:
+    "Эта версия набора уже зарегистрирована с другими параметрами снимка.",
+  report_identity_changed:
+    "Для новой версии сохраните исходную запись и тип документа.",
+  report_export_restricted:
+    "Один из источников ограничивает экспорт документа.",
+  report_future_period: "Период отчёта заканчивается после аналитической даты.",
+  passport_future_observation:
+    "Наблюдение ещё отсутствовало на выбранную аналитическую дату.",
   postgis_required:
     "GIS требует PostGIS и миграцию пространственной схемы. Реестр доступен отдельно.",
   gis_source_not_permitted:

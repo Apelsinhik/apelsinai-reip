@@ -72,6 +72,17 @@ function RecordDetail({
               <Status row={data} />
               <span>{kindLabel(data.record_kind, data.source_listing_id)}</span>
               <span className="tag">{propertyLabels[data.property_type]}</span>
+              {data.disposition === "accepted" &&
+                data.property_type !== "unknown" && (
+                  <a
+                    className="button button--secondary"
+                    href={
+                      "/research/passports?version=" + version + "&row=" + row
+                    }
+                  >
+                    Сформировать паспорт
+                  </a>
+                )}
             </div>
             <div className="record-grid">
               <section>

@@ -78,6 +78,7 @@ UNIVERSAL_ALIASES = {
     "currency": ("currency", "валюта"),
     "observed_at": ("observed_at", "дата_наблюдения"),
     "acquired_at": ("acquired_at", "дата_получения"),
+    "updated_at": ("updated_at", "дата_обновления"),
     "operation": ("operation", "тип_операции"),
     "region": ("region", "region_name", "регион", "субъект_рф"),
     "locality": ("locality", "city", "населённый_пункт", "город"),
@@ -424,6 +425,7 @@ def _universal_properties(raw, values, issues, mapping, profile) -> dict:
         "currency",
         "observed_at",
         "acquired_at",
+        "updated_at",
         "operation",
         "region",
         "locality",
@@ -434,7 +436,7 @@ def _universal_properties(raw, values, issues, mapping, profile) -> dict:
         if original is None:
             continue
         normalized = original
-        if field in ("observed_at", "acquired_at"):
+        if field in ("observed_at", "acquired_at", "updated_at"):
             normalized = _publication(original)
         elif field == "currency":
             normalized = (

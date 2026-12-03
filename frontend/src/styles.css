@@ -683,6 +683,59 @@ code {
   font-size: 14px;
   font-weight: 650;
 }
+
+.studio-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 14px 16px;
+  align-items: end;
+  margin: 12px 0;
+}
+
+.studio-grid > details,
+.studio-grid > fieldset,
+.studio-grid > .form-actions {
+  grid-column: 1 / -1;
+}
+
+.studio-grid > label,
+.studio-grid > details > label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+
+.studio-grid input:not([type="checkbox"]),
+.studio-grid select {
+  min-width: 0;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #c7c0b8;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.studio-grid fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 14px;
+  row-gap: 6px;
+  border: 1px solid #d9d2c9;
+  border-radius: 6px;
+}
+
+.phase09-fields {
+  display: grid;
+  grid-template-columns: minmax(115px, 30%) minmax(0, 1fr);
+  gap: 6px 15px;
+  overflow-wrap: anywhere;
+}
+
+.phase09-fields > dd {
+  margin: 0;
+}
 .field input,
 .field select,
 .field textarea {

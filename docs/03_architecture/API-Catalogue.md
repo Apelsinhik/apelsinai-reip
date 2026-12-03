@@ -154,3 +154,18 @@ API-представление задания в Research включает `job_
 | /executions | GET история по definition_id. POST одиночный, групповой, пакетный, сценарный, сравнительный расчёт или чувствительность |
 | /executions/{id} · /executions/{id}/stop | GET состояние и профиль. POST остановка |
 | /executions/{id}/rows | GET страницы по 60 строк. export=json или export=csv при действующем допуске |
+
+## PHASE 09.0–09.1
+
+Префикс маршрутов — /api/v1/research.
+
+| Метод и маршрут | Действие |
+|---|---|
+| GET и POST /monitoring/snapshots | Список с действующим допуском и идемпотентная регистрация снимка |
+| GET /monitoring/series/{series}/listings и /{id} | Объявления, события, наблюдения и цена |
+| POST /monitoring/time-series | Календарные агрегаты, полнота и описательный индекс |
+| POST /monitoring/spatial-comparison | Общая сетка, медианы, численность и состав ячеек |
+| POST /reports/preview и /reports | Динамическая композиция и сохранение версии |
+| POST /reports/{family}/versions | Новая версия существующей идентичности |
+| GET /reports и /reports/versions/{version} | Версии, документ и текущий допуск |
+| GET /reports/versions/{version}/export/{format} | JSON, CSV или HTML для локальной печати PDF |

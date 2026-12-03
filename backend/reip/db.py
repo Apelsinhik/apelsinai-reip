@@ -67,6 +67,9 @@ _TABLES = (
     "math_event",
     "math_scenario",
     "math_execution",
+    "market_snapshot",
+    "report_definition",
+    "report_version",
 )
 COUNT_FIELDS = ("processed", "accepted", "quarantined", "excluded")
 

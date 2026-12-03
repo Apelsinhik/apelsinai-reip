@@ -28,9 +28,11 @@ from .feature_data import router as feature_router
 from .gis import router as gis_router
 from .imports import ImportWorker
 from .imports import router as import_router
+from .market_monitoring import router as monitoring_router
 from .math_registry import router as math_router
 from .ml_registry import MLWorker
 from .ml_registry import router as ml_router
+from .reporting import router as reporting_router
 from .research import router as research_router
 from .semantic import router as semantic_router
 from .storage import check_storage
@@ -292,6 +294,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(import_router)
     app.include_router(research_router)
+    app.include_router(monitoring_router)
+    app.include_router(reporting_router)
     app.include_router(ai_router)
     app.include_router(semantic_router)
     app.include_router(basemap_router)

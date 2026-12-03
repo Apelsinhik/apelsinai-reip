@@ -191,3 +191,7 @@ The local Research Edition supports fixed-version formulas, weighted indices, ad
 ## PHASE 08.3H · Working workspace
 
 The local workspace uses schema 0010 and passes readiness at [127.0.0.1:5174](http://127.0.0.1:5174/). An isolated restore checked 20 dataset versions and 13,027 rows. The single-corpus synthetic Golden Path used existing ML experiments and produced a 1.00 → 1.20 scenario result. Manual acceptance and the release decision remain open. [Workspace verification](docs/07_release/Unified-Workspace-Acceptance-Report.md) · [Golden Path](docs/07_release/Full-System-Golden-Path-Report.md) · [Real Data Pilot plan](docs/07_release/Real-Data-Pilot-Plan.md)
+
+## PHASE 09.0–09.1 · Monitoring and research documents
+
+The isolated Phase 09 workspace adds observation histories, a comparable asking-price index, temporal GIS comparisons, versioned reports, and analytical passports for apartments, houses and land. The demonstration uses authored synthetic observations. The existing working workspace remains on schema 0010. [Monitoring guide](docs/07_release/Market-Monitoring-User-Guide.md) · [Passport guide](docs/07_release/Analytical-Property-Passport-User-Guide.md)

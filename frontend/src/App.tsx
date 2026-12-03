@@ -18,6 +18,8 @@ const GisStudio = lazy(() => import("./GisStudio"));
 const FeatureStudio = lazy(() => import("./FeatureStudio"));
 const MachineLearningLab = lazy(() => import("./MachineLearningLab"));
 const MathBuilder = lazy(() => import("./MathBuilder"));
+const MarketMonitoring = lazy(() => import("./MarketMonitoring"));
+const ReportingCenter = lazy(() => import("./ReportingCenter"));
 
 const routes = {
   overview: "/research/overview",
@@ -28,6 +30,9 @@ const routes = {
   semantic: "/research/semantic",
   quality: "/research/quality",
   analytics: "/research/analytics",
+  monitoring: "/research/monitoring",
+  reports: "/research/reports",
+  passports: "/research/passports",
   gis: "/research/gis",
   features: "/research/features",
   ml: "/research/ml",
@@ -80,6 +85,22 @@ const pages: Record<Page, { title: string; intro: string; icon: IconName }> = {
     intro: "Показатели рынка по выбранной версии набора данных.",
     icon: "analytics",
   },
+  monitoring: {
+    title: "Мониторинг рынка",
+    intro: "Наблюдения, история объявлений и динамика цен предложения.",
+    icon: "analytics",
+  },
+  reports: {
+    title: "Центр аналитической отчётности",
+    intro: "Предпросмотр, сохранённые версии и разрешённый экспорт.",
+    icon: "dataset",
+  },
+  passports: {
+    title: "Аналитический паспорт недвижимости",
+    intro:
+      "Характеристики записи, история, расчёты и подтверждающие источники.",
+    icon: "registry",
+  },
   gis: {
     title: "GIS Studio — Карта недвижимости",
     intro:
@@ -110,8 +131,12 @@ const pages: Record<Page, { title: string; intro: string; icon: IconName }> = {
 };
 
 const groups: { title: string; items: Page[] }[] = [
-  { title: "Рабочая область", items: ["overview", "analytics", "gis"] },
+  {
+    title: "Рабочая область",
+    items: ["overview", "analytics", "monitoring", "gis"],
+  },
   { title: "Исследования", items: ["features", "ml", "math"] },
+  { title: "Документы", items: ["reports", "passports"] },
   {
     title: "Данные",
     items: ["sources", "datasets", "listings", "quality", "ai", "semantic"],
@@ -515,6 +540,16 @@ export default function App() {
         <VersionScope mode="datasets">
           {(dataset) => <DatasetProfile version={dataset.dataset_version_id} />}
         </VersionScope>
+      )}
+      {page === "monitoring" && (
+        <Suspense fallback={<p className="notice">Загружаем мониторинг…</p>}>
+          <MarketMonitoring />
+        </Suspense>
+      )}
+      {(page === "reports" || page === "passports") && (
+        <Suspense fallback={<p className="notice">Загружаем документы…</p>}>
+          <ReportingCenter key={page} passport={page === "passports"} />
+        </Suspense>
       )}
       {(page === "listings" ||
         page === "quality" ||

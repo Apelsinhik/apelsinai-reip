@@ -1,7 +1,13 @@
-import { addProtocol, type StyleSpecification } from "maplibre-gl";
+import {
+  addProtocol,
+  setWorkerUrl,
+  type StyleSpecification,
+} from "maplibre-gl";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { Protocol } from "pmtiles";
 
 const protocol = new Protocol();
+setWorkerUrl(workerUrl);
 addProtocol("pmtiles", protocol.tile);
 export type Basemap = {
   id: string;

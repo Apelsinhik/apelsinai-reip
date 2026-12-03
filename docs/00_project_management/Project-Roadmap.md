@@ -99,8 +99,8 @@ PHASE 08 · Proposed. После приёмки определить контр�
 | 08.3H | Engineering Consolidation | 0010, восстановление, сквозной прогон и документы допуска. [Отчёт](../07_release/Engineering-Consolidation-Report.md) |
 | PILOT | Real Data Pilot | Ожидаются допуск источника, ресурсы, разметка и решение владельца. [План](../07_release/Real-Data-Pilot-Plan.md) |
 | 08.2B | Advanced Machine Learning | Проектный план, отдельное решение. [План](../05_ai_ml/Advanced-ML-Implementation-Plan.md) |
-| 09.0 | Market Monitoring | Проектный план, повторные наблюдения с правами. [Архитектура 09.0–09.2](../07_release/Market-Monitoring-and-Reporting-Plan.md) |
-| 09.1 | Reporting и Analytical Property Passport | Planned |
+| 09.0 | Market Monitoring | Синтетический контур проверен, рабочее внедрение открыто. [Архитектура 09.0–09.2](../07_release/Market-Monitoring-and-Reporting-Plan.md) |
+| 09.1 | Reporting и Analytical Property Passport | Изолированная инженерная реализация, ручная UAT открыта |
 | 09.2 | Hybrid Computing | Planned |
 | 10 | APELSINAI Product Starter Kit Integration | Planned |
 | 11 | System Testing & Acceptance | Planned |
@@ -127,3 +127,7 @@ Engineering Complete фиксирует статус инженерной реа
 | 10.9 | Матрица соответствия, функциональная и визуальная приёмка, совместимость с Starter Kit |
 
 Браунфилд сохраняет FastAPI, React, TypeScript, Vite, PostgreSQL/PostGIS, DuckDB/Parquet, Qwen3-4B, E5, llama.cpp, ONNX Runtime, MapLibre, OpenStreetMap, Protomaps и PMTiles. Сохраняются API, модель данных, бизнес-логика, лаборатории, резервирование, тесты и Public Security Gate. Состав интегрируемых пакетов определяется после аудита и проверки прав.
+
+## PHASE 09.0–09.1 · Проверочный контур
+
+Мониторинг, отчёты и паспорта прошли синтетическую проверку в изолированном контуре 0012. Рабочий профиль 0010 ожидает отдельного решения о переходе. PHASE 08.3H принята владельцем как инженерная база с открытыми пунктами. Ручная UAT, продуктовая проверка AI, рыночная оценка, исторический допуск и ротация legacy открыты. Real Data Pilot, 08.2B, 09.2 и 10 остаются отдельными решениями. Для 10 действуют Brownfield, BM-01, Level 2 и условный переход к Level 3. [Отчёт миграции](../07_release/Phase-09-Migration-and-Recovery-Report.md)

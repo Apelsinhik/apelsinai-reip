@@ -14,10 +14,8 @@ import {
   NavigationControl,
   AttributionControl,
   Popup,
-  setWorkerUrl,
 } from "maplibre-gl";
 import type { FeatureCollection, Geometry } from "geojson";
-import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { RecordAI } from "./AIEnrichment";
 import CadastralStudio from "./CadastralStudio";
@@ -35,8 +33,6 @@ import {
   research,
   type PropertyType,
 } from "./research";
-
-setWorkerUrl(workerUrl);
 
 type Props = {
   source_row: number | null;

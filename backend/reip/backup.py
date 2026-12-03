@@ -54,6 +54,10 @@ KEYS = {
 }
 TABLES = (*db._TABLES, "schema_migration")
 MODEL_MIGRATION = "0010_mathematical_models.sql"
+MARKET_MIGRATION = "0011_market_monitoring.sql"
+MARKET_TABLES = frozenset({"market_snapshot"})
+REPORT_MIGRATION = "0012_reporting.sql"
+REPORT_TABLES = frozenset({"report_definition", "report_version"})
 MODEL_TABLES = frozenset(
     {"math_definition", "math_event", "math_execution", "math_scenario"}
 )
@@ -89,17 +93,22 @@ def _table(table: str) -> sql.Composed:
 
 
 def snapshot_tables(conn: db.Connection) -> tuple[str, ...]:
-    """Accept the managed schema or its immediate pre-model predecessor."""
+    """Accept the managed schema or the exact supported historical predecessors."""
     expected = {name: item[0] for name, item in db._migrations().items()}
     recorded = db._migration_history(conn)
-    if recorded == expected:
-        base = TABLES
-    elif MODEL_MIGRATION in expected and recorded == {
-        name: value for name, value in expected.items() if name != MODEL_MIGRATION
-    }:
-        base = tuple(table for table in TABLES if table not in MODEL_TABLES)
-    else:
+    absent_tables = set()
+    for migration, tables in (
+        (REPORT_MIGRATION, REPORT_TABLES),
+        (MARKET_MIGRATION, MARKET_TABLES),
+        (MODEL_MIGRATION, MODEL_TABLES),
+    ):
+        if recorded == expected:
+            break
+        expected.pop(migration)
+        absent_tables.update(tables)
+    if recorded != expected:
         raise StorageError("Unexpected migration history for snapshot")
+    base = tuple(table for table in TABLES if table not in absent_tables)
     has_postgis = conn.execute(
         "SELECT EXISTS(SELECT 1 FROM pg_extension WHERE extname='postgis') AS enabled"
     ).fetchone()["enabled"]
