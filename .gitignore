@@ -94,6 +94,8 @@ unapproved/
 quarantine/
 exports/
 publication-staging/
+APELSINAI-Product-Starter-Kit/
+*.tgz
 
 # Only deliberately authored, labelled synthetic CSV fixtures are tracked.
 !tests/fixtures/synthetic/*.csv

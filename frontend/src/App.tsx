@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { ApplicationShell, type NavigationGroup } from "./ApplicationShell";
 import { checkConnection, type ConnectionSnapshot } from "./api";
 import AIEnrichment from "./AIEnrichment";
 import {
@@ -131,17 +132,40 @@ const pages: Record<Page, { title: string; intro: string; icon: IconName }> = {
 };
 
 const groups: { title: string; items: Page[] }[] = [
-  {
-    title: "Рабочая область",
-    items: ["overview", "analytics", "monitoring", "gis"],
-  },
-  { title: "Исследования", items: ["features", "ml", "math"] },
+  { title: "Рабочая область", items: ["overview"] },
+  { title: "Данные", items: ["sources", "datasets", "listings", "quality"] },
+  { title: "Рынок", items: ["analytics", "monitoring"] },
+  { title: "AI", items: ["ai", "semantic"] },
+  { title: "Пространственный анализ", items: ["gis"] },
+  { title: "Модели и исследования", items: ["features", "ml", "math"] },
   { title: "Документы", items: ["reports", "passports"] },
-  {
-    title: "Данные",
-    items: ["sources", "datasets", "listings", "quality", "ai", "semantic"],
-  },
+  { title: "Система", items: ["settings"] },
 ];
+
+const versionScopedPages: Page[] = [
+  "datasets",
+  "listings",
+  "quality",
+  "analytics",
+  "features",
+];
+
+function navigationGroups(search: string): NavigationGroup[] {
+  const version = new URLSearchParams(search).get("version");
+  return groups.map(({ title, items }) => ({
+    title,
+    items: items.map((id) => ({
+      id,
+      label: pages[id].title,
+      icon: pages[id].icon,
+      path: routes[id],
+      href:
+        version && versionScopedPages.includes(id)
+          ? versionLink(routes[id], version)
+          : routes[id],
+    })),
+  }));
+}
 
 type Connection =
   { phase: "loading" } | { phase: "checked"; snapshot: ConnectionSnapshot };
@@ -225,96 +249,6 @@ function useConnection() {
       setAttempt((value) => value + 1);
     },
   };
-}
-
-function SideLink({
-  page,
-  selected,
-}: {
-  page: Page;
-  selected: Page | undefined;
-}) {
-  const { title, icon } = pages[page];
-  const version = new URLSearchParams(window.location.search).get("version");
-  const href =
-    version &&
-    (page === "datasets" ||
-      page === "listings" ||
-      page === "quality" ||
-      page === "analytics" ||
-      page === "features")
-      ? versionLink(routes[page], version)
-      : routes[page];
-  return (
-    <a
-      className="nav-link"
-      href={href}
-      aria-current={page === selected ? "page" : undefined}
-    >
-      <Icon name={icon} size={19} />
-      <span>{title}</span>
-    </a>
-  );
-}
-
-function Shell({
-  page,
-  children,
-}: {
-  page: Page | undefined;
-  children: ReactNode;
-}) {
-  return (
-    <div className="shell">
-      <a className="skip-link" href="#main">
-        Перейти к содержимому
-      </a>
-      <aside className="sidebar">
-        <a
-          className="brand"
-          href={routes.overview}
-          aria-label="APELSINAI REIP · Обзор"
-        >
-          <span className="brand-icon">
-            <Icon name="brand" size={25} />
-          </span>
-          <span>
-            <strong>APELSINAI</strong>
-            <small>REIP · Research Edition</small>
-          </span>
-        </a>
-        <nav className="navigation" aria-label="Основная навигация">
-          {groups.map((group) => (
-            <div className="nav-group" key={group.title}>
-              <p>{group.title}</p>
-              {group.items.map((item) => (
-                <SideLink key={item} page={item} selected={page} />
-              ))}
-            </div>
-          ))}
-          <div className="nav-bottom">
-            <SideLink page="settings" selected={page} />
-          </div>
-        </nav>
-      </aside>
-      <div className="workspace">
-        <header className="topbar">
-          <div className="breadcrumb">
-            <a href={routes.overview}>Research</a>
-            <Icon name="chevron" size={12} />
-            <span>{page ? pages[page].title : "Страница не найдена"}</span>
-          </div>
-          <span className="environment">
-            <span aria-hidden="true" />
-            Локальная среда
-          </span>
-        </header>
-        <main id="main" className="content" tabIndex={-1}>
-          {children}
-        </main>
-      </div>
-    </div>
-  );
 }
 
 function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
@@ -476,16 +410,14 @@ export default function App() {
       ? "overview"
       : (Object.keys(routes) as Page[]).find((key) => routes[key] === path);
   const current = page ? pages[page] : undefined;
-  useEffect(() => {
-    document.title = `${current?.title ?? "Страница не найдена"} · APELSINAI REIP`;
-  }, [current]);
-
   return (
-    <Shell page={page}>
-      <div className="page-heading">
-        <h1>{current?.title ?? "Страница не найдена"}</h1>
-        {current && <p>{current.intro}</p>}
-      </div>
+    <ApplicationShell
+      groups={navigationGroups(window.location.search)}
+      current={page}
+      home={routes.overview}
+      title={current?.title ?? "Страница не найдена"}
+      intro={current?.intro}
+    >
       {(page === "overview" || page === "settings") && (
         <StatusPage page={page} />
       )}
@@ -619,6 +551,6 @@ export default function App() {
           href={routes.overview}
         />
       )}
-    </Shell>
+    </ApplicationShell>
   );
 }

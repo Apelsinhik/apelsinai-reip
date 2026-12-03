@@ -1,3 +1,5 @@
+import { edition } from "@reip/edition";
+import { NativeDocumentView } from "./NativeDocumentView";
 import { Fragment, useCallback, useState } from "react";
 import { DataTable, DataView, ErrorNotice, Panel, useApi } from "./data-ui";
 import { segments } from "./MarketMonitoring";
@@ -290,6 +292,23 @@ function Saved({
                     >
                       Печать PDF
                     </a>
+                    {edition.presentDocument && (
+                      <a
+                        className="button button--secondary"
+                        href={
+                          (passport
+                            ? "/research/passports"
+                            : "/research/reports") +
+                          "?print=" +
+                          entry.id +
+                          "&presentation=native"
+                        }
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Фирменные HTML и PDF
+                      </a>
+                    )}
                   </>
                 ) : (
                   <p>Экспорт ограничен допуском источника.</p>
@@ -307,6 +326,17 @@ function Saved({
 function PrintView({ id }: { id: string }) {
   const route = "/api/v1/research/reports/versions/" + id + "/export/html";
   const frame = "report-print-frame";
+  const native =
+    new URLSearchParams(location.search).get("presentation") === "native"
+      ? edition.presentDocument
+      : undefined;
+  if (native) {
+    return (
+      <Panel title="Локальное оформление документа">
+        <NativeDocumentView route={route} present={native} />
+      </Panel>
+    );
+  }
   return (
     <Panel title="Локальная печать">
       <p>В диалоге печати выберите «Сохранить как PDF».</p>

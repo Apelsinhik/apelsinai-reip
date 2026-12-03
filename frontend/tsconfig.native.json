@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["src", "native", "vite.config.ts"],
+  "compilerOptions": {
+    "paths": { "@reip/edition": ["./native/entry.tsx"] }
+  }
+}

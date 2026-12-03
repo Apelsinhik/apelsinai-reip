@@ -208,3 +208,11 @@ The current React/Vite interface has a desktop, tablet and mobile Before baselin
 - [Brownfield gap analysis](docs/03_architecture/Brownfield-Integration-Gap-Analysis.md)
 - [Visual baseline](docs/06_testing/Visual-Regression-Baseline.md)
 - [Implementation plan](docs/07_release/Phase-10-Implementation-Plan.md)
+
+## Phase 10.2–10.4 · Local Native application
+
+The same React/Vite application ships an independent neutral public build and an authorized local BM-01 Native profile. The Native profile uses the original APELSINAI identity, local Manrope, pinned tokens and an adapted application shell. Existing URLs, analytical results and the 0012 database remain the working baseline.
+
+- [Native Brand integration](docs/07_release/Native-Brand-Integration-Report.md)
+- [Public and Native build instructions](docs/03_architecture/Public-Private-Build-Architecture.md)
+- [Visual regression and visual acceptance](docs/06_testing/Phase-10-Visual-Regression-Report.md)

@@ -86,3 +86,11 @@ GIS Studio управляет локальными GeoJSON-слоями, пок�
 - [Матрица расхождений](docs/03_architecture/Brownfield-Integration-Gap-Analysis.md)
 - [Снимки Before](docs/06_testing/Visual-Regression-Baseline.md)
 - [План внедрения](docs/07_release/Phase-10-Implementation-Plan.md)
+
+## PHASE 10.2–10.4 · Локальное приложение Native
+
+Один frontend React/Vite поддерживает нейтральную публичную сборку и разрешённый локальный профиль BM-01. В Native работают оригинальная идентичность, локальный Manrope, закреплённые токены и адаптированная оболочка. Рабочие маршруты, результаты и схема 0012 сохраняются.
+
+- [Отчёт о реализации Native](docs/07_release/Native-Brand-Integration-Report.md)
+- [Публичная и локальная сборки](docs/03_architecture/Public-Private-Build-Architecture.md)
+- [Визуальная регрессия и ручная приёмка](docs/06_testing/Phase-10-Visual-Regression-Report.md)

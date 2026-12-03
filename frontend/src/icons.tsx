@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 
 export type IconName =
-  | "brand"
+  | "menu"
+  | "close"
+  | "sun"
+  | "moon"
   | "overview"
   | "source"
   | "dataset"
@@ -16,12 +19,15 @@ export type IconName =
   | "chevron";
 
 const paths: Record<IconName, ReactNode> = {
-  brand: (
+  menu: <path d="M4 6h16M4 12h16M4 18h16" />,
+  close: <path d="m6 6 12 12M6 18 18 6" />,
+  sun: (
     <>
-      <path d="M4 19V10l4-2v11m0-6 4-2V5l4-2v16m0-9 4 2v7M3 20h18" />
-      <path d="M12 11v8" />
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
     </>
   ),
+  moon: <path d="M19.9 15A8 8 0 0 1 9 4.1 8.5 8.5 0 1 0 19.9 15Z" />,
   overview: (
     <>
       <rect x="3" y="3" width="7" height="7" rx="1" />
