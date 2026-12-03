@@ -194,4 +194,8 @@ The local workspace uses schema 0010 and passes readiness at [127.0.0.1:5174](ht
 
 ## PHASE 09.0–09.1 · Monitoring and research documents
 
-The isolated Phase 09 workspace adds observation histories, a comparable asking-price index, temporal GIS comparisons, versioned reports, and analytical passports for apartments, houses and land. The demonstration uses authored synthetic observations. The existing working workspace remains on schema 0010. [Monitoring guide](docs/07_release/Market-Monitoring-User-Guide.md) · [Passport guide](docs/07_release/Analytical-Property-Passport-User-Guide.md)
+The isolated Phase 09 workspace adds observation histories, a comparable asking-price index, temporal GIS comparisons, versioned reports, and analytical passports for apartments, houses and land. The demonstration uses authored synthetic observations. During the Phase 09 demonstration, the working workspace still used schema 0010. [Monitoring guide](docs/07_release/Market-Monitoring-User-Guide.md) · [Passport guide](docs/07_release/Analytical-Property-Passport-User-Guide.md)
+
+## PHASE 09H · Main local workspace
+
+The consolidated [workspace on 5174](http://127.0.0.1:5174/) uses schema 0012. Monitoring, reporting and property passports work with the previous synthetic study and its admitted follow-up. Local inference ran once under the approved memory guard. Manual UAT and independent market evaluation remain open. [Consolidation](docs/07_release/Phase-09-Engineering-Consolidation-Report.md) · [Extended Golden Path](docs/07_release/Extended-Golden-Path-Report.md)
