@@ -95,10 +95,11 @@ PHASE 08 · Proposed. После приёмки определить контр�
 | 08.0 | Historical ITMO Research Reproduction | Blocked |
 | 08.1 | Feature Engineering Studio | Инженерная база принята |
 | 08.2A | Machine Learning Foundation | Инженерная база принята |
-| 08.3 | Mathematical Model Builder | Текущая поставка, ручная приёмка открыта |
-| PILOT | Real Data Pilot | Ожидается допуск источников |
-| 08.2B | Advanced Machine Learning | Planned |
-| 09.0 | Market Monitoring | Planned |
+| 08.3 | Mathematical Model Builder | Инженерная реализация развёрнута в рабочем контуре. Ручная приёмка открыта. |
+| 08.3H | Engineering Consolidation | 0010, восстановление, сквозной прогон и документы допуска. [Отчёт](../07_release/Engineering-Consolidation-Report.md) |
+| PILOT | Real Data Pilot | Ожидаются допуск источника, ресурсы, разметка и решение владельца. [План](../07_release/Real-Data-Pilot-Plan.md) |
+| 08.2B | Advanced Machine Learning | Проектный план, отдельное решение. [План](../05_ai_ml/Advanced-ML-Implementation-Plan.md) |
+| 09.0 | Market Monitoring | Проектный план, повторные наблюдения с правами. [Архитектура 09.0–09.2](../07_release/Market-Monitoring-and-Reporting-Plan.md) |
 | 09.1 | Reporting и Analytical Property Passport | Planned |
 | 09.2 | Hybrid Computing | Planned |
 | 10 | APELSINAI Product Starter Kit Integration | Planned |

@@ -36,7 +36,8 @@ def sample():
     ]
 
 
-def test_models_controls_and_split():
+@pytest.mark.model_fit
+def test_models_controls():
     rows = sample()
     fields = [BUILTINS[key].payload() for key in ("area_m2", "rooms", "region")]
     command = {"seed": 42, "split": "grouped", "alpha": 1, "clusters": 3}
@@ -60,6 +61,10 @@ def test_models_controls_and_split():
     test = runs["ridge"]["result"]["metrics"]["test"]
     assert test["model"]["mae"] < test["dummy"]["mae"]
     assert runs["ridge"]["state"]["format"] == "reip-estimator-json-v1"
+
+
+def test_split_strategies_keep_groups_together():
+    rows = sample()
     for strategy in ("grouped", "temporal", "spatial"):
         parts = split_rows(rows, strategy, 42)
         assert sorted(i for p in parts for i in p) == list(range(108))

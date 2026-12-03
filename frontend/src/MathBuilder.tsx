@@ -361,11 +361,16 @@ function Results({
   if (!report) return null;
   const source = record.definition;
   const unit = source.node.definition.output_unit || "без размерности";
+  const stats = report.alternative ?? report;
   return (
     <>
       <Comparison report={report} />
       <SensitivityResults report={report} />
-      <Panel title="Результаты расчёта">
+      <Panel
+        title={
+          report.alternative ? "Результаты альтернативы" : "Результаты расчёта"
+        }
+      >
         <p>
           {record.definition.node.definition.name} · версия {record.version} ·{" "}
           {unit} ·{" "}
@@ -373,21 +378,21 @@ function Results({
             ? "синтетические данные"
             : "локальные данные"}
         </p>
-        <Summary stats={report} />
-        {report.distribution.length > 0 && (
+        <Summary stats={stats} />
+        {stats.distribution.length > 0 && (
           <MathChart
             title="Распределение результатов"
             options={{
               xAxis: {
                 type: "category",
-                data: report.distribution.map((item) => item.label),
+                data: stats.distribution.map((item) => item.label),
                 axisLabel: { interval: "auto", rotate: 15 },
               },
               yAxis: { type: "value", minInterval: 1 },
               series: [
                 {
                   type: "bar",
-                  data: report.distribution.map((item) => item.count),
+                  data: stats.distribution.map((item) => item.count),
                 },
               ],
             }}

@@ -295,14 +295,14 @@ def start(open_browser: bool) -> int:
     return 0
 
 
-def stop() -> int:
+def stop(keep_postgres: bool = False) -> int:
     state = _state()
     if state is not None:
         flag = RUNTIME / f"stop-{state['token']}.flag"
         if not flag.exists():
             _signal_stop(state)
         _wait_stopped()
-    if _postgres("Status"):
+    if not keep_postgres and _postgres("Status"):
         _postgres("Stop")
     STATE.unlink(missing_ok=True)
     return status()
@@ -389,7 +389,14 @@ def main() -> int:
     )
     parser.add_argument("token", nargs="?")
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument(
+        "--keep-postgres",
+        action="store_true",
+        help="Stop the managed API and frontend while keeping the dedicated database online.",
+    )
     args = parser.parse_args()
+    if args.keep_postgres and args.action != "stop":
+        parser.error("--keep-postgres requires stop")
     try:
         if args.action == "serve-api":
             _serve_api()
@@ -401,7 +408,7 @@ def main() -> int:
         with _operation():
             if args.action == "start":
                 return start(not args.no_browser)
-            return stop() if args.action == "stop" else status()
+            return stop(args.keep_postgres) if args.action == "stop" else status()
     except (
         OSError,
         RuntimeError,

@@ -100,6 +100,9 @@ test("creates, calculates and versions a mathematical model through the browser"
   await expect(
     page.getByRole("region", { name: "Таблица сравнения" }),
   ).toContainText("0,2", { timeout: 25000 });
+  await expect(
+    page.getByRole("heading", { name: "Результаты альтернативы" }),
+  ).toBeVisible();
   await page
     .getByRole("button", { name: "Sensitivity Analysis", exact: true })
     .click();

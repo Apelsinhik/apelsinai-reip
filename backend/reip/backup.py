@@ -53,6 +53,10 @@ KEYS = {
     "feature_formula": ("feature_id", "version"),
 }
 TABLES = (*db._TABLES, "schema_migration")
+MODEL_MIGRATION = "0010_mathematical_models.sql"
+MODEL_TABLES = frozenset(
+    {"math_definition", "math_event", "math_execution", "math_scenario"}
+)
 
 
 def _pg(executable: str, *arguments: str, password: str | None = None) -> None:
@@ -82,6 +86,48 @@ def _pg(executable: str, *arguments: str, password: str | None = None) -> None:
 
 def _table(table: str) -> sql.Composed:
     return sql.SQL("{}.{}").format(sql.Identifier("reip"), sql.Identifier(table))
+
+
+def snapshot_tables(conn: db.Connection) -> tuple[str, ...]:
+    """Accept the managed schema or its immediate pre-model predecessor."""
+    expected = {name: item[0] for name, item in db._migrations().items()}
+    recorded = db._migration_history(conn)
+    if recorded == expected:
+        base = TABLES
+    elif MODEL_MIGRATION in expected and recorded == {
+        name: value for name, value in expected.items() if name != MODEL_MIGRATION
+    }:
+        base = tuple(table for table in TABLES if table not in MODEL_TABLES)
+    else:
+        raise StorageError("Unexpected migration history for snapshot")
+    has_postgis = conn.execute(
+        "SELECT EXISTS(SELECT 1 FROM pg_extension WHERE extname='postgis') AS enabled"
+    ).fetchone()["enabled"]
+    tables = base + db.GIS_TABLES if has_postgis else base
+    actual = {
+        row["tablename"]
+        for row in conn.execute(
+            "SELECT tablename FROM pg_tables WHERE schemaname='reip'"
+        )
+    }
+    if actual != set(tables):
+        raise StorageError("Unexpected REIP relations for snapshot")
+    if has_postgis:
+        gis = {
+            row["name"]: row["sha256"]
+            for row in conn.execute("SELECT name,sha256 FROM reip.gis_migration")
+        }
+        files = {
+            path.name: hashlib.sha256(
+                path.read_text(encoding="utf-8").encode()
+            ).hexdigest()
+            for path in (db._MIGRATION_DIR / "postgis").glob(
+                "[0-9][0-9][0-9][0-9]_*.sql"
+            )
+        }
+        if gis != files:
+            raise StorageError("Unexpected GIS migration history for snapshot")
+    return tables
 
 
 def _snapshot_stats(conn: db.Connection, tables: tuple[str, ...] = TABLES) -> dict:
@@ -271,12 +317,13 @@ def create() -> dict:
     stage.mkdir()
     try:
         with store._exclusive(), db.connect(url) as conn:
-            postgis = db.spatial_ready(conn)
-            snapshot_tables = TABLES + db.GIS_TABLES if postgis else TABLES
             conn.execute("SET LOCAL lock_timeout = '3s'")
+            conn.execute("SELECT pg_advisory_xact_lock(%s)", (db._MIGRATION_LOCK,))
+            postgis = db.spatial_ready(conn)
+            managed_tables = snapshot_tables(conn)
             conn.execute(
                 sql.SQL("LOCK TABLE {} IN SHARE MODE").format(
-                    sql.SQL(", ").join(map(_table, snapshot_tables))
+                    sql.SQL(", ").join(map(_table, managed_tables))
                 )
             )
             captured = datetime.now(UTC)
@@ -305,7 +352,7 @@ def create() -> dict:
                 archive,
                 password=password,
             )
-            tables = _snapshot_stats(conn, snapshot_tables)
+            tables = _snapshot_stats(conn, managed_tables)
             for item in [*manifest, *inputs]:
                 _copy_verified(DATA, stage, item)
         digest, size = _fingerprint(archive)
@@ -492,6 +539,16 @@ def restore(identity: UUID) -> dict:
         applied = db.migrate(url)
         if not db.check_database(url):
             raise StorageError("Restored database does not match managed schema")
+        content_tables = tuple(
+            name for name in tables if name not in {"schema_migration", "gis_migration"}
+        )
+        with db.connect(url) as conn:
+            if _snapshot_stats(conn, content_tables) != {
+                name: snapshot["tables"][name] for name in content_tables
+            }:
+                raise StorageError(
+                    "Migrations changed records restored from the snapshot"
+                )
         if _analytics(storage, counts) != snapshot["analytics"]:
             raise StorageError("Restored analytics do not match the snapshot")
         registry_checked = _verify_research(

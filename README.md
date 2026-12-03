@@ -16,10 +16,10 @@ The product vision combines auditable ingestion, geospatial analysis, and eviden
 |---|---|
 | Implemented | Local service overview, synthetic CSV preview and column mapping, background import, dataset versions, listing registry, record details and provenance, data-quality reconciliation, market charts, and service diagnostics. |
 | Research / Experimental | CPU inference, rule-based extraction, conditional LLM routing, evidence verification, and synthetic benchmarks. Candidates require human review. The research components run independently of the application interface. |
-| Planned | Permissioned acquisition, real cadastral verification, and Mathematical Model Builder. Avito and Cian are target sources subject to authorized access. |
+| Planned | Permissioned acquisition, real cadastral verification, advanced ML, and market monitoring. Avito and Cian are target sources subject to authorized access. |
 | Blocked | Historical Dataset Integration requires confirmed access and processing rights. |
 | Accepted | Phase 05.1B as a research baseline and the Phase 05.1C Product Preview at the technical gate. |
-| Pending | Manual user acceptance and the project source license. The first release proposal is `v0.1.0-alpha.1`. The clean publication package has its own GitHub gate. |
+| Pending | Manual user acceptance, AI and market-quality acceptance, legacy credential rotation, and the project source license. The first release proposal is `v0.1.0-alpha.1`. The clean publication package has its own GitHub gate. |
 
 Phase 05.1D established the public engineering baseline on GitHub. Development continues in the public workspace using reviewed branches. The original research history remains local. [Publication audit](docs/04_data_governance/Public-Publication-Audit.md), [development workflow](docs/00_project_management/Project-Roadmap.md#дальнейшая-разработка).
 
@@ -187,3 +187,7 @@ Feature Engineering Studio publishes immutable analytical versions in local Parq
 ## Mathematical Model Builder
 
 The local Research Edition supports fixed-version formulas, weighted indices, adjustments, scenarios and one-factor sensitivity. It uses admitted Feature Datasets, the shared compute queue and reproducible Parquet results. [User guide](docs/07_release/Mathematical-Model-Builder-User-Guide.md) · [Engineering report](docs/07_release/Mathematical-Model-Builder-Report.md)
+
+## PHASE 08.3H · Working workspace
+
+The local workspace uses schema 0010 and passes readiness at [127.0.0.1:5174](http://127.0.0.1:5174/). An isolated restore checked 20 dataset versions and 13,027 rows. The single-corpus synthetic Golden Path used existing ML experiments and produced a 1.00 → 1.20 scenario result. Manual acceptance and the release decision remain open. [Workspace verification](docs/07_release/Unified-Workspace-Acceptance-Report.md) · [Golden Path](docs/07_release/Full-System-Golden-Path-Report.md) · [Real Data Pilot plan](docs/07_release/Real-Data-Pilot-Plan.md)
