@@ -77,3 +77,12 @@ GIS Studio управляет локальными GeoJSON-слоями, пок�
 ## PHASE 09H · Единый рабочий стенд
 
 На [5174](http://127.0.0.1:5174/) работают мониторинг, отчёты и паспорта на схеме 0012. Сохранены предыдущие версии, слои и расчёты. Сквозная проверка связала авторские наблюдения и фактические документы. Ручная UAT и независимая проверка качества остаются открытыми. [Консолидация](docs/07_release/Phase-09-Engineering-Consolidation-Report.md) · [Extended Golden Path](docs/07_release/Extended-Golden-Path-Report.md)
+
+## PHASE 10.0–10.1 · Аудит APELSINAI
+
+Зафиксирован текущий интерфейс REIP на desktop, tablet и mobile. Для будущего внедрения BM-01 определены изменения, проверки совместимости и права на активы. PHASE 10.2 требует отдельного решения.
+
+- [Аудит комплекта](docs/03_architecture/APELSINAI-Starter-Kit-Audit.md)
+- [Матрица расхождений](docs/03_architecture/Brownfield-Integration-Gap-Analysis.md)
+- [Снимки Before](docs/06_testing/Visual-Regression-Baseline.md)
+- [План внедрения](docs/07_release/Phase-10-Implementation-Plan.md)

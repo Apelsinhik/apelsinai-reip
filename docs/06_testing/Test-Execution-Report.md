@@ -287,3 +287,7 @@
 | Исходные материалы | Сверены 393 файла ИТМО и архива REIP, расхождений нет. Метаданные Git архива совпали. |
 
 [Рабочая консолидация](../07_release/Phase-09-Engineering-Consolidation-Report.md) · [Extended Golden Path](../07_release/Extended-Golden-Path-Report.md)
+
+## PHASE 10.0–10.1 · Браузерный baseline
+
+Текущий интерфейс проверен в локальном Edge на desktop, tablet и mobile. Зафиксированы отрисованные графики, локальные PMTiles и атрибуция, таблицы, сохранённые документы, преднамеренный 404, первые клавиатурные переходы и ширина страницы. Подробности и открытые проверки указаны в [Visual Regression Baseline](Visual-Regression-Baseline.md). Для функциональной базы 09H прошли 121 pytest и 10 Playwright. Брендовые компоненты ещё не подключались.

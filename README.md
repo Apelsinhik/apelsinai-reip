@@ -199,3 +199,12 @@ The isolated Phase 09 workspace adds observation histories, a comparable asking-
 ## PHASE 09H · Main local workspace
 
 The consolidated [workspace on 5174](http://127.0.0.1:5174/) uses schema 0012. Monitoring, reporting and property passports work with the previous synthetic study and its admitted follow-up. Local inference ran once under the approved memory guard. Manual UAT and independent market evaluation remain open. [Consolidation](docs/07_release/Phase-09-Engineering-Consolidation-Report.md) · [Extended Golden Path](docs/07_release/Extended-Golden-Path-Report.md)
+
+## Phase 10.0–10.1 · APELSINAI integration audit
+
+The current React/Vite interface has a desktop, tablet and mobile Before baseline. The audit records the compatibility checks and asset approvals needed for a future BM-01 implementation. Phase 10.2 requires a separate decision.
+
+- [Starter Kit audit](docs/03_architecture/APELSINAI-Starter-Kit-Audit.md)
+- [Brownfield gap analysis](docs/03_architecture/Brownfield-Integration-Gap-Analysis.md)
+- [Visual baseline](docs/06_testing/Visual-Regression-Baseline.md)
+- [Implementation plan](docs/07_release/Phase-10-Implementation-Plan.md)
