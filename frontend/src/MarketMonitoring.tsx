@@ -1060,7 +1060,7 @@ export default function MarketMonitoring() {
           return (
             <>
               <Panel title="Обзор наблюдений">
-                <label>
+                <label className="field">
                   Серия{" "}
                   <select
                     value={identity(scope)}

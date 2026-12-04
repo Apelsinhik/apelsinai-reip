@@ -109,4 +109,11 @@ test("keeps chart data and current series when changing theme", async ({
       .locator("canvas"),
   ).toBeVisible();
   expect(await table.innerText()).toBe(before);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(320);
+  expect(
+    await table.evaluate((element) => element.scrollWidth),
+  ).toBeGreaterThan(320);
 });
