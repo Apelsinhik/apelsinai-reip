@@ -104,3 +104,9 @@ PHASE 10.5–10.6 подключает разрешённые Native-компо�
 ## Инженерная проверка бренда
 
 PHASE 10.7–10.9 добавляет Public Gate в CI и локальную проверку Native по контрольной сумме сборки. Документы reip-native-3 сохраняют исходный SHA-256 и уточняют подписи технических полей. Статус пакета READY WITH REMARKS, BM-01 Level 2. [Пакет владельца](docs/07_release/Unified-Brand-Acceptance-Package.md)
+
+## Системная приёмка — PHASE 11
+
+Код e64b5a3 проверен для локальной демонстрации на авторской синтетике. Подготовлены протоколы и проект комплекта выпуска. Инженерный статус **RELEASE BLOCKED** сохраняется до закрытия инцидента legacy-учётной записи. Владелец может пройти маршрут фирменной и функциональной приёмки на согласованном контуре.
+
+[Системный отчёт](docs/06_testing/Phase-11-System-Testing-Report.md) · [Матрица готовности](docs/07_release/Phase-11-Release-Readiness-Matrix.md) · [Маршрут владельца](docs/07_release/Phase-11-Owner-Brand-Acceptance-Package.md) · [Ручная UAT](docs/07_release/Phase-11-Manual-UAT-Protocol.md)

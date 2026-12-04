@@ -226,3 +226,9 @@ PHASE 10.5–10.6 integrates locally authorized Native UI components, analytical
 ## Brand acceptance engineering evidence
 
 PHASE 10.7–10.9 adds a Public CI brand gate and a local Native gate tied to the production build. Local reip-native-3 documents keep the saved source checksum and improve technical labels. The owner package is Ready with Remarks at BM-01 Level 2. [Owner acceptance package](docs/07_release/Unified-Brand-Acceptance-Package.md)
+
+## System acceptance — PHASE 11
+
+The application baseline e64b5a3 was verified for the first local demonstration on authored synthetic data. The branch adds system acceptance evidence and the draft release package. Engineering status is **RELEASE BLOCKED** while the legacy credential incident remains open. The owner can review the Native experience and run the separate functional UAT protocol before making a release decision.
+
+[System test report](docs/06_testing/Phase-11-System-Testing-Report.md) · [Release readiness](docs/07_release/Phase-11-Release-Readiness-Matrix.md) · [Owner Brand Acceptance](docs/07_release/Phase-11-Owner-Brand-Acceptance-Package.md) · [Manual UAT](docs/07_release/Phase-11-Manual-UAT-Protocol.md)

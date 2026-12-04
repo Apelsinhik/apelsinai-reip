@@ -316,3 +316,18 @@
 ## PHASE 10.7–10.9 · Инженерные испытания
 
 121 Pytest и 14 Playwright прошли на изоляции PostgreSQL/PostGIS. Расширенный Golden Path прошёл 55 проверок по сохранённому синтетическому корпусу, включая доказательства и решения AI, E5, GIS, три ML-артефакта, сценарий, историю трёх типов недвижимости, семь отчётов и три паспорта. Автоматизация axe и визуальные проверки сопровождаются отдельным перечнем открытых ручных и AT-сценариев. [Матрица](../07_release/Brand-Compliance-Matrix.md) · [Визуальная регрессия](Final-Visual-Regression-Report.md)
+
+## PHASE 11 — системный прогон
+
+| Проверка | Итог |
+| --- | --- |
+| Pytest на изолированном PostgreSQL/PostGIS | Passed, 121 тест, 2 предупреждения |
+| Playwright | 13 Passed, 1 Failed по лимиту E5. Один успешный повтор E5 |
+| Extended Golden Path | Passed, 56 проверок, сверка связей и свежая печать Executive |
+| Qwen | Blocked, 4 270 МиБ доступны при пороге 6 254 МиБ |
+| Backup / Restore | Passed, 31,3 с для восстановления, хэши и HTTP smoke совпали |
+| Установка / BAT / сборки | Passed в изолированной копии; основной STATUS пройден штатно |
+| Доступность | Partial, 0 нарушений в 32 состояниях axe, 192 комбинации viewport, экранный диктор Not Tested |
+| PDF | Проверен прежний комплект 14 PDF / 122 страницы, повторно напечатаны 2 PDF / 15 страниц. PDF/UA Not Tested |
+
+[Системный отчёт](Phase-11-System-Testing-Report.md) · [Дефекты](Phase-11-Defect-Register.md) · [Релизная матрица](../07_release/Phase-11-Release-Readiness-Matrix.md)

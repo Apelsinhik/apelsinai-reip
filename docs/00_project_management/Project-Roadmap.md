@@ -151,3 +151,18 @@ Brownfield, BM-01, Level 2. Level 3 остаётся целью после пр�
 ## PHASE 10.7–10.9 и подготовка PHASE 11
 
 Инженерные результаты доступны для проверки владельцем. BM-01 Level 2. PHASE 11 ждёт решения по объёму релиза и ручной приёмке. [План системных испытаний](../07_release/Phase-11-System-Testing-Acceptance-Plan.md)
+
+## После PHASE 11
+
+Первый локальный Demo ожидает закрытия RISK-23, ручной UAT, Owner Brand Acceptance и решения по оставшимся ограничениям. PHASE 12 подготовлена как план. [Матрица выпуска](../07_release/Phase-11-Release-Readiness-Matrix.md) · [План PHASE 12](../07_release/Phase-12-Release-Plan.md)
+
+| Направление | Приоритет и условие запуска |
+| --- | --- |
+| Real Data Pilot, PHASE 05.5 — Product AI Quality Acceptance | Сначала допуск источника, затем независимая оценка AI на реальном отложенном корпусе. |
+| PHASE 06.3 — Real Market Data Connectors | После подтверждения прав, состава и регламента источников через пилот. |
+| PHASE 08.0 — Historical ITMO Research Reproduction | Отдельное разрешение владельца данных и проверка воспроизводимости оригинала. |
+| Real Cadastral Data Integration, Real Infrastructure Data Integration | После правового и технического допуска, с датой, покрытием и доказательством связи. |
+| GIS Coverage Expansion | После оценки совместимости и репрезентативности дополнительных датированных слоёв. |
+| PHASE 08.2B — Advanced Machine Learning | После пилота и проверки рыночного качества модели, без смешения корпусов. |
+| PHASE 09.2 — Hybrid Computing | После повторяемых измерений, подтверждающих выигрыш и допустимость эксплуатации. |
+| Operational Readiness | Отдельная приёмка доступа, аудита, восстановления, дистрибуции и сопровождения. |
