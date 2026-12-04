@@ -1,5 +1,24 @@
 # PHASE 11 — матрица готовности выпуска
 
+## PHASE 11H.1 · действующая матрица
+
+**READY FOR OWNER ACCEPTANCE.** Технические блокеры RISK-23 и PostgreSQL закрыты на основном стенде. Ручные решения остаются отдельными.
+
+| Условие | Статус | Свидетельство |
+| --- | --- | --- |
+| RISK-23 | Closed | Обе зависимые базы и отказ старой аутентификации проверены. [Протокол](../06_testing/Legacy-Credential-Incident-Closure-Report.md) |
+| PostgreSQL и PostGIS | Passed | Рабочие 16.16/3.7.0, SCRAM и loopback. [Протокол](../06_testing/Phase-11H.1-PostgreSQL-Security-Update-Report.md) |
+| Backup & Recovery | Passed | Свежий снимок, изолированное восстановление и проверенный возврат. Второй физический носитель ожидает допуска. |
+| Data Integrity | Passed | 44 таблицы рабочей и 41 таблица тестовой схемы, 50 Parquet и 393 контрольных файла оригиналов. |
+| Final Candidate Regression | Passed | 122 Pytest, 14 Playwright, рабочие BAT и 56 проверок основного стенда. |
+| Main Workspace | Ready | Схема 0012, Native production и подтверждённые хэши. [Манифест](Final-Release-Candidate-Manifest.md) |
+| Public / Native | Passed | Раздельные сборки и Brand Gate. |
+| GitHub Actions | Passed | Для исполняемого e960941 подтверждён [отдельный CI](https://github.com/Apelsinhik/apelsinai-reip/actions/runs/47437880274). |
+| Brand, UAT, доступность, состав и права | Awaiting Owner Decision | [Решения владельца](Final-Owner-Acceptance-Package.md) |
+| Qwen, скринридер, GIS, PDF/UA, координация | Blocked / Partial / Not Tested | Подробности и влияние в [отчёте](../06_testing/Phase-11H.1-Closure-Report.md). |
+
+Матрицы ниже отражают состояние предыдущих этапов.
+
 **Решение инженерной приёмки — RELEASE BLOCKED.** Пакет готов к передаче владельцу для ручной приёмки Demo. Действующий блокер RISK-23 связан с ранее раскрытой legacy-учётной записью. Разрешение на ротацию и свидетельство закрытия отсутствуют. Решение о выпуске принимает Product Owner после закрытия условий.
 
 | № | Условие | Статус | Свидетельство и оставшееся условие |

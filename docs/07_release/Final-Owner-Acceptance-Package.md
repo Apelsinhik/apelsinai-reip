@@ -20,3 +20,9 @@
 | Final Release Decision | __________ | __________ |
 
 Для UAT и Brand используются Accepted, Accepted with Remarks, Rejected и Not Tested. Доступность, состав, права и решение о выпуске фиксируются отдельно.
+
+## PHASE 11H.1 · точки входа кандидата
+
+Откройте основной Native по [локальному адресу](http://127.0.0.1:5174/) и сверяйте рабочий SHA по [манифесту](Final-Release-Candidate-Manifest.md). Для UAT-07 свободный полигон доступен с клавиатуры. Контрольную форму заполняйте и отправляйте в отдельно выделенной копии. Для просмотра откройте [печать паспорта Executive](http://127.0.0.1:5174/research/passports?print=1076a1ff-4a5a-4729-83d1-8b786a5fee5f&presentation=native&profile=executive) и [печать мониторинга](http://127.0.0.1:5174/research/reports?print=0bc7fb95-36c9-48a9-ab20-156dc04b43a6&presentation=native). Контрольная свежая печать — 4 и 11 страниц A4. Локальные копии предоставляются в закрытом контуре.
+
+[UAT-01–16](Phase-11-Manual-UAT-Protocol.md) · [Приёмка BM-01](Phase-11-Owner-Brand-Acceptance-Package.md) · [Пункты доступности](../06_testing/Phase-11-Accessibility-Closure-Report.md) · [Состав](Final-Demo-Release-Scope.md) · [Права](Final-Release-Asset-Manifest.md)
