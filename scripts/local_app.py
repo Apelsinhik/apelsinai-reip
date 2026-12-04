@@ -22,13 +22,17 @@ from dotenv import dotenv_values
 from psycopg import Error as DatabaseError
 from psycopg.conninfo import conninfo_to_dict
 
+from backend.reip.db import check_database
+from backend.reip.pg_runtime import gis_binary_dir
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 RUNTIME = DATA / "local-app"
 STATE = RUNTIME / "state.json"
 ENV_FILE = ROOT / ".env"
 GIS_PROFILE = DATA / "gis-runtime" / "active.env"
-GIS_BIN = DATA / "gis-runtime" / "pgsql" / "bin"
+NATIVE_PRODUCTION = RUNTIME / "native-production"
+NATIVE_DIST = RUNTIME / "native-dist"
 GIS = GIS_PROFILE.is_file()
 PG_PORT, API_PORT, UI_PORT = (55437 if GIS else 55436), 8001, 5174
 API = f"http://127.0.0.1:{API_PORT}"
@@ -43,7 +47,8 @@ def _check_paths() -> None:
         STATE,
         ENV_FILE,
         GIS_PROFILE,
-        GIS_BIN,
+        NATIVE_PRODUCTION,
+        NATIVE_DIST,
         *(
             RUNTIME / name
             for name in (
@@ -129,7 +134,7 @@ def _postgres(action: str) -> bool:
         str(UI_PORT),
     ]
     if GIS:
-        command.extend(["-PgBin", str(GIS_BIN), "-ClusterName", "pg-gis"])
+        command.extend(["-PgBin", str(gis_binary_dir(DATA)), "-ClusterName", "pg-gis"])
     # pg_ctl can leave an inherited Windows pipe open in the database child.
     with (RUNTIME / "pg-control.log").open("ab") as log:
         result = subprocess.run(
@@ -229,22 +234,28 @@ def start(open_browser: bool) -> int:
                 probe.bind(("127.0.0.1", port))
         if ENV_FILE.exists():
             _environment()
+        if NATIVE_PRODUCTION.is_file() and not (NATIVE_DIST / "index.html").is_file():
+            raise RuntimeError("Build the local Native production distribution first.")
         already_running = _postgres("Status")
         state = None
         supervisor = None
         try:
             _postgres("Start")
             env = _environment()
-            result = subprocess.run(
-                [sys.executable, "-m", "backend.reip.cli", "migrate"],
-                cwd=ROOT,
-                env=env,
-                capture_output=True,
-                timeout=45,
-                check=False,
-            )
-            if result.returncode:
-                raise RuntimeError("Dedicated database migration failed.")
+            if NATIVE_PRODUCTION.is_file():
+                if not check_database(env["REIP_DATABASE_URL"]):
+                    raise RuntimeError("The approved production schema is not ready.")
+            else:
+                result = subprocess.run(
+                    [sys.executable, "-m", "backend.reip.cli", "migrate"],
+                    cwd=ROOT,
+                    env=env,
+                    capture_output=True,
+                    timeout=45,
+                    check=False,
+                )
+                if result.returncode:
+                    raise RuntimeError("Dedicated database migration failed.")
             token = uuid4().hex
             windows = subprocess.STARTUPINFO(
                 dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=subprocess.SW_HIDE
@@ -341,6 +352,11 @@ def _stop_child(child: subprocess.Popen) -> None:
 
 def supervise(token: str) -> int:
     flag = RUNTIME / f"stop-{token}.flag"
+    vite_mode = (
+        ["preview", "--mode", "native", "--outDir", str(NATIVE_DIST)]
+        if NATIVE_PRODUCTION.is_file()
+        else []
+    )
     commands = (
         ("backend", ROOT, [sys.executable, "-m", "scripts.local_app", "serve-api"]),
         (
@@ -349,6 +365,7 @@ def supervise(token: str) -> int:
             [
                 shutil.which("node"),
                 str(ROOT / "frontend" / "node_modules" / "vite" / "bin" / "vite.js"),
+                *vite_mode,
                 "--host",
                 "127.0.0.1",
                 "--port",

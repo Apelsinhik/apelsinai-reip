@@ -22,6 +22,7 @@ from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from . import db
 from .config import PROJECT_ROOT, Settings
 from .credentials import _settings
+from .pg_runtime import gis_binary_dir
 from .storage import (
     ArtifactStore,
     StorageError,
@@ -72,7 +73,7 @@ def _pg(executable: str, *arguments: str, password: str | None = None) -> None:
     if password:
         env["PGPASSWORD"] = password
     env["PGCONNECT_TIMEOUT"] = "3"
-    gis_bin = DATA / "gis-runtime" / "pgsql" / "bin"
+    gis_bin = gis_binary_dir(DATA)
     binary_dir = gis_bin if (gis_bin / "postgres.exe").is_file() else PG_BIN
     _validate_ancestors(binary_dir)
     result = subprocess.run(
