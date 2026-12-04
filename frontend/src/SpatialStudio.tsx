@@ -1,3 +1,4 @@
+import { ActionButton } from "./component-ui";
 import { useCallback, useState, type FormEvent, type ReactNode } from "react";
 import type { Geometry, FeatureCollection } from "geojson";
 import { DataView, ErrorNotice, InfoList, Panel, useApi } from "./data-ui";
@@ -442,14 +443,14 @@ export default function SpatialStudio({
         {(mode === "circle" || mode === "features") && (
           <div className="gis-toolbar">
             {[250, 500, 1000, 2000].map((size) => (
-              <button
+              <ActionButton
                 type="button"
                 className="button button--secondary"
                 key={size}
                 onClick={() => setRadius(size)}
               >
                 {size} м
-              </button>
+              </ActionButton>
             ))}
           </div>
         )}
@@ -489,7 +490,7 @@ export default function SpatialStudio({
           >
             Выполнить пространственный анализ
           </button>
-          <button
+          <ActionButton
             type="button"
             className="button button--secondary"
             onClick={() => {
@@ -499,7 +500,7 @@ export default function SpatialStudio({
             }}
           >
             Очистить выделение
-          </button>
+          </ActionButton>
         </div>
       </form>
       {mode === "rectangle" && (
@@ -637,13 +638,13 @@ export default function SpatialStudio({
             )}
           </details>
           {result.export_allowed && (
-            <button
+            <ActionButton
               type="button"
               className="button button--secondary"
               onClick={() => save("reip-spatial-selection.json", result)}
             >
               Скачать выборку JSON
-            </button>
+            </ActionButton>
           )}
         </Panel>
       )}
@@ -686,13 +687,13 @@ export default function SpatialStudio({
             }))}
           />
           {run.export_allowed && (
-            <button
+            <ActionButton
               type="button"
               className="button button--secondary"
               onClick={() => save("reip-spatial-features.json", run)}
             >
               Скачать признаки JSON
-            </button>
+            </ActionButton>
           )}
         </Panel>
       )}

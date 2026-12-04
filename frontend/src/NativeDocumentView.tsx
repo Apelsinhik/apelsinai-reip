@@ -1,15 +1,36 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ActionButton, BusyNotice } from "./component-ui";
+import {
+  profileTitles,
+  type PassportProfile,
+  type Presentation,
+  type PrintSource,
+} from "./print-source";
 
-async function authorizedHtml(route: string, signal?: AbortSignal) {
+async function authorizedSource(route: string, signal?: AbortSignal) {
   const response = await fetch(route, { cache: "no-store", signal });
   if (!response.ok) {
-    const reason =
+    throw new Error(
       response.status === 403
         ? "Экспорт ограничен допуском источника."
-        : "Сохранённый документ недоступен.";
-    throw new Error(reason);
+        : "Сохранённый документ недоступен.",
+    );
   }
-  return response.text();
+  const value = (await response.json()) as PrintSource;
+  if (!value.document || !/^[a-f0-9]{64}$/i.test(value.sha256)) {
+    throw new Error("Ответ не содержит сохранённую версию и её SHA-256.");
+  }
+  return value;
+}
+
+function profileFromUrl(value: string | null): PassportProfile {
+  return value === "full" || value === "custom" ? value : "executive";
+}
+
+function message(reason: unknown) {
+  return reason instanceof Error
+    ? reason.message
+    : "Ошибка оформления документа.";
 }
 
 export function NativeDocumentView({
@@ -17,84 +38,179 @@ export function NativeDocumentView({
   present,
 }: {
   route: string;
-  present: (html: string) => Promise<string>;
+  present: (source: PrintSource, presentation: Presentation) => Promise<string>;
 }) {
-  const [html, setHtml] = useState<string>();
+  const [source, setSource] = useState<PrintSource>();
+  const [profile, setProfile] = useState(() =>
+    profileFromUrl(new URLSearchParams(location.search).get("profile")),
+  );
+  const [sections, setSections] = useState(() => {
+    const values = new URLSearchParams(location.search).get("sections");
+    return values === null
+      ? ["profile", "gis", "market_history"]
+      : values.split(",");
+  });
+  const [output, setOutput] = useState<{
+    options: Presentation;
+    html: string;
+  }>();
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
+  const options = useMemo(() => ({ profile, sections }), [profile, sections]);
+  const isPassport = source?.document.kind === "passport";
+  const html = output?.options === options ? output.html : undefined;
 
   useEffect(() => {
     const controller = new AbortController();
-    void authorizedHtml(route, controller.signal)
-      .then(present)
-      .then((content) => {
-        if (!controller.signal.aborted) setHtml(content);
-      })
-      .catch((reason: unknown) => {
-        if (!controller.signal.aborted) {
-          setError(
-            reason instanceof Error ? reason.message : "Ошибка оформления.",
-          );
-        }
-      });
+    void authorizedSource(route, controller.signal).then(
+      setSource,
+      (reason: unknown) => {
+        if (!controller.signal.aborted) setError(message(reason));
+      },
+    );
     return () => controller.abort();
-  }, [route, present]);
+  }, [route]);
+
+  useEffect(() => {
+    if (!source) return;
+    let active = true;
+    setReady(false);
+    setError("");
+    void present(source, options).then(
+      (value) => {
+        if (active) setOutput({ options, html: value });
+      },
+      (reason: unknown) => {
+        if (active) setError(message(reason));
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [source, options, present]);
 
   async function exportDocument(action: "print" | "html") {
-    if (!html || busy) return;
+    if (!html || !source || !ready || busy) return;
     setBusy(true);
     try {
-      await authorizedHtml(route);
+      const current = await authorizedSource(route);
+      if (
+        current.id !== source.id ||
+        current.version !== source.version ||
+        current.sha256 !== source.sha256
+      ) {
+        throw new Error("Исходная версия изменилась. Откройте её заново.");
+      }
       if (action === "print") {
         frame.current?.contentWindow?.print();
       } else {
         const link = document.createElement("a");
-        link.href = URL.createObjectURL(
+        const url = URL.createObjectURL(
           new Blob([html], { type: "text/html;charset=utf-8" }),
         );
-        link.download = "reip-analytical-document-native.html";
+        link.href = url;
+        link.download =
+          "reip-" +
+          (isPassport ? profile : "report") +
+          "-" +
+          source.id +
+          ".html";
         link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 0);
+        setTimeout(() => URL.revokeObjectURL(url), 0);
       }
     } catch (reason) {
       setReady(false);
-      setHtml(undefined);
-      setError(reason instanceof Error ? reason.message : "Ошибка экспорта.");
+      setSource(undefined);
+      setOutput(undefined);
+      setError(message(reason));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <>
+    <div className="data-stack">
+      {isPassport && (
+        <>
+          <label className="field">
+            Профиль паспорта
+            <select
+              value={profile}
+              disabled={busy}
+              onChange={(event) =>
+                setProfile(profileFromUrl(event.currentTarget.value))
+              }
+            >
+              {Object.entries(profileTitles).map(([key, name]) => (
+                <option key={key} value={key}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {profile === "custom" && (
+            <fieldset disabled={busy}>
+              <legend>Разделы пользовательского паспорта</legend>
+              <p className="panel-description">
+                Идентичность, исходная версия и SHA-256, аналитическая дата,
+                источники, допуски и ограничения включаются всегда.
+              </p>
+              {source.document.sections
+                .filter((part) => part.key !== "limitations")
+                .map((part) => (
+                  <label className="checkbox-field" key={part.key}>
+                    <input
+                      type="checkbox"
+                      checked={sections.includes(part.key)}
+                      onChange={(event) => {
+                        const checked = event.currentTarget.checked;
+                        setSections((current) =>
+                          checked
+                            ? [...current, part.key]
+                            : current.filter((key) => key !== part.key),
+                        );
+                      }}
+                    />
+                    {part.title}
+                  </label>
+                ))}
+            </fieldset>
+          )}
+          {profile === "executive" && (
+            <p className="panel-description">
+              Краткий профиль показывает основные сохранённые значения и
+              результаты. Для всех доказательств и приложений выберите полный
+              паспорт.
+            </p>
+          )}
+        </>
+      )}
       <p>В диалоге печати выберите «Сохранить как PDF».</p>
       {error && (
         <p className="notice notice--error" role="alert">
           {error}
         </p>
       )}
-      {!html && !error && (
-        <p className="notice" role="status">
-          Готовим локальное оформление…
-        </p>
-      )}
+      {!html && !error && <BusyNotice label="Готовим локальное оформление" />}
       <div className="form-actions">
-        <button
+        <ActionButton
           className="button button--primary"
-          disabled={!ready || busy}
+          type="button"
+          disabled={!html || !ready || busy}
           onClick={() => void exportDocument("print")}
         >
           Печатать фирменную версию
-        </button>
-        <button
+        </ActionButton>
+        <ActionButton
           className="button button--secondary"
-          disabled={!ready || busy}
+          type="button"
+          disabled={!html || !ready || busy}
           onClick={() => void exportDocument("html")}
         >
           Скачать фирменный HTML
-        </button>
+        </ActionButton>
       </div>
       {html && (
         <iframe
@@ -104,11 +220,14 @@ export function NativeDocumentView({
           sandbox="allow-same-origin allow-modals"
           onLoad={() => {
             const content = frame.current?.contentDocument;
-            if (content) void content.fonts.ready.then(() => setReady(true));
+            if (content)
+              void content.fonts.ready.then(() => {
+                if (frame.current?.contentDocument === content) setReady(true);
+              });
           }}
-          style={{ width: "100%", height: "70vh", border: 0, marginTop: 12 }}
+          style={{ width: "100%", height: "70vh", border: 0 }}
         />
       )}
-    </>
+    </div>
   );
 }

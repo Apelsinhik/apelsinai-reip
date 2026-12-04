@@ -1,0 +1,89 @@
+/* Public analysis roles. Native supplies the corresponding pinned token roles. */
+:root {
+  --viz-axis: #565d64;
+  --viz-grid: #d1d2d3;
+  --viz-legend: #202124;
+  --viz-outline: #717377;
+  --viz-no-data: #e1e2e4;
+  --viz-no-data-text: #54565a;
+  --viz-tooltip: #242628;
+  --viz-tooltip-text: #fff;
+  --viz-selected: #633d81;
+  --viz-highlight: #a2481b;
+  --viz-comparison: #176287;
+  --viz-positive: #327252;
+  --viz-negative: #992f34;
+  --viz-category-1: #176287;
+  --viz-category-2: #327252;
+  --viz-category-3: #633d81;
+  --viz-category-4: #a2481b;
+  --viz-category-5: #9b485f;
+  --viz-category-6: #695d1d;
+  --viz-sequence-1: #e1eef5;
+  --viz-sequence-2: #b5d3e4;
+  --viz-sequence-3: #78adca;
+  --viz-sequence-4: #407e9f;
+  --viz-sequence-5: #18516e;
+  --viz-diverge-1: #176287;
+  --viz-diverge-2: #8bb8d2;
+  --viz-diverge-3: #d7d8d8;
+  --viz-diverge-4: #dcad8c;
+  --viz-diverge-5: #a2481b;
+}
+:root[data-theme="dark"] {
+  --viz-axis: #c5c9cd;
+  --viz-grid: #535960;
+  --viz-legend: #f2f2f3;
+  --viz-outline: #aeb3b8;
+  --viz-no-data: #44474b;
+  --viz-no-data-text: #e1e2e4;
+  --viz-tooltip: #ededed;
+  --viz-tooltip-text: #202124;
+  --viz-selected: #d5a5e6;
+  --viz-highlight: #ffc083;
+  --viz-comparison: #83ccef;
+  --viz-positive: #92d5ac;
+  --viz-negative: #ffb5bc;
+  --viz-category-1: #83ccef;
+  --viz-category-2: #92d5ac;
+  --viz-category-3: #d5a5e6;
+  --viz-category-4: #ffc083;
+  --viz-category-5: #f8aabf;
+  --viz-category-6: #d6c67f;
+  --viz-sequence-1: #293a49;
+  --viz-sequence-2: #315369;
+  --viz-sequence-3: #3b7391;
+  --viz-sequence-4: #62a6c7;
+  --viz-sequence-5: #a4d9f2;
+  --viz-diverge-1: #83ccef;
+  --viz-diverge-2: #4b849e;
+  --viz-diverge-3: #525658;
+  --viz-diverge-4: #aa794f;
+  --viz-diverge-5: #ffc083;
+}
+.content .studio-plot {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.gis-legend .legend-swatch {
+  border: 1px solid var(--viz-outline);
+}
+.gis-legend .legend-scarce {
+  border: 2px dashed var(--viz-outline);
+}
+.gis-map .maplibregl-popup-content,
+.content .maplibregl-ctrl button {
+  background: var(--surface);
+  color: var(--text);
+}
+.gis-map .maplibregl-popup-close-button {
+  color: var(--text);
+}
+.content .gis-cluster {
+  background: var(--viz-comparison);
+  color: var(--surface);
+  border-color: var(--surface);
+}
+:root[data-theme="dark"] .content .gis-cluster {
+  color: var(--canvas);
+}

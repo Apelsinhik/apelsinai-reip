@@ -1,3 +1,4 @@
+import { ActionButton } from "./component-ui";
 import { useEffect, useState, type FormEvent } from "react";
 import { DataTable, ErrorNotice, Metrics, Panel } from "./data-ui";
 import { Icon } from "./icons";
@@ -200,7 +201,7 @@ function Preview({
           )}
           {error !== undefined && <ErrorNotice error={error} />}
           <div className="form-actions">
-            <button
+            <ActionButton
               className="button button--primary"
               type="submit"
               disabled={
@@ -212,7 +213,7 @@ function Preview({
               }
             >
               {submitting ? "Создаём задание…" : "Запустить импорт"}
-            </button>
+            </ActionButton>
           </div>
         </form>
       </Panel>
@@ -329,24 +330,24 @@ function Progress({
             {(job.status === "queued" ||
               job.status === "running" ||
               job.status === "waiting_limit") && (
-              <button
+              <ActionButton
                 className="button button--secondary"
                 type="button"
                 disabled={busy}
                 onClick={() => void send("stop")}
               >
                 Остановить импорт
-              </button>
+              </ActionButton>
             )}
             {(job.status === "failed" || job.status === "stopped") && (
-              <button
+              <ActionButton
                 className="button button--secondary"
                 type="button"
                 disabled={busy}
                 onClick={() => void send("restart")}
               >
                 Запустить заново
-              </button>
+              </ActionButton>
             )}
             {job.status === "committed" && (
               <a
@@ -582,14 +583,14 @@ export default function ImportPage() {
           )}
           {error !== undefined && <ErrorNotice error={error} />}
           <div className="form-actions">
-            <button
+            <ActionButton
               className="button button--primary"
               disabled={!file || !confirmed || loading || submitting}
               type="submit"
             >
               <Icon name="source" size={16} />
               {loading ? "Читаем CSV…" : "Предпросмотр"}
-            </button>
+            </ActionButton>
           </div>
         </form>
       </Panel>

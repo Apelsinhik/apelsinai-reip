@@ -1,3 +1,4 @@
+import { ActionButton } from "./component-ui";
 import { useCallback, useEffect, useState } from "react";
 import { DataTable, DataView, ErrorNotice, Panel, useApi } from "./data-ui";
 import {
@@ -202,7 +203,7 @@ function ScenarioEditor({
         </Field>
       )}
       <div className="form-actions">
-        <button
+        <ActionButton
           className="button button--primary"
           disabled={
             busy || !name || ["draft", "archived"].includes(model.status)
@@ -237,7 +238,7 @@ function ScenarioEditor({
           }
         >
           {prior ? "Сохранить версию сценария" : "Сохранить сценарий"}
-        </button>
+        </ActionButton>
       </div>
     </Panel>
   );
@@ -298,15 +299,15 @@ function SensitivityEditor({
               </Field>
             ))}
           </div>
-          <button
+          <ActionButton
             className="button button--secondary"
             onClick={() => setSweeps(sweeps.filter((_, index) => i !== index))}
           >
             Удалить диапазон
-          </button>
+          </ActionButton>
         </fieldset>
       ))}
-      <button
+      <ActionButton
         className="button button--secondary"
         disabled={sweeps.length >= 8}
         onClick={() =>
@@ -317,7 +318,7 @@ function SensitivityEditor({
         }
       >
         Добавить диапазон
-      </button>
+      </ActionButton>
     </>
   );
 }
@@ -409,9 +410,12 @@ function Results({
         )}
         {job.export_allowed && (
           <div className="form-actions">
-            <button className="button button--secondary" onClick={download}>
+            <ActionButton
+              className="button button--secondary"
+              onClick={download}
+            >
               Скачать JSON
-            </button>
+            </ActionButton>
             <a
               className="button button--secondary"
               href={"/api/v1/research" + jobPath(job.id) + "/rows?export=csv"}
@@ -461,12 +465,12 @@ function Results({
                   <td>{row.issues.join(", ") || "—"}</td>
                   <td>
                     {row.contributions.length > 0 && (
-                      <button
+                      <ActionButton
                         className="button button--secondary"
                         onClick={() => setInspected(row)}
                       >
                         Строка {row.source_row}
-                      </button>
+                      </ActionButton>
                     )}
                   </td>
                 </tr>
@@ -475,20 +479,20 @@ function Results({
           )}
         </DataView>
         <div className="form-actions">
-          <button
+          <ActionButton
             className="button button--secondary"
             disabled={!offset}
             onClick={() => setOffset(offset - 60)}
           >
             Назад
-          </button>
-          <button
+          </ActionButton>
+          <ActionButton
             className="button button--secondary"
             disabled={offset + 60 >= report.rows}
             onClick={() => setOffset(offset + 60)}
           >
             Далее
-          </button>
+          </ActionButton>
         </div>
       </Panel>
       {inspected && (
@@ -608,12 +612,12 @@ function Workspace({
             <Panel
               title={definition.name}
               action={
-                <button
+                <ActionButton
                   className="button button--secondary"
                   onClick={() => onEdit(model)}
                 >
                   Новая версия
-                </button>
+                </ActionButton>
               }
             >
               <p>
@@ -738,7 +742,7 @@ function Workspace({
                       />
                     )}
                     <div className="form-actions">
-                      <button
+                      <ActionButton
                         className="button button--primary"
                         disabled={
                           !allowed ||
@@ -767,15 +771,15 @@ function Workspace({
                           : view === "sensitivity"
                             ? "Рассчитать чувствительность"
                             : "Рассчитать модель"}
-                      </button>
+                      </ActionButton>
                       {view === "scenarios" && (
-                        <button
+                        <ActionButton
                           className="button button--secondary"
                           disabled={!allowed || !scenario || busy || active}
                           onClick={() => launch({ scenario_id: scenario })}
                         >
                           Рассчитать выбранный сценарий
-                        </button>
+                        </ActionButton>
                       )}
                     </div>
                   </>
@@ -790,7 +794,7 @@ function Workspace({
                   {shown.error_code && "· " + shown.error_code}
                 </p>
                 {active && (
-                  <button
+                  <ActionButton
                     className="button button--secondary"
                     disabled={busy}
                     onClick={() =>
@@ -803,7 +807,7 @@ function Workspace({
                     }
                   >
                     Остановить расчёт
-                  </button>
+                  </ActionButton>
                 )}
               </Panel>
             )}
@@ -862,12 +866,12 @@ function Workspace({
             <Panel
               title="История расчётов"
               action={
-                <button
+                <ActionButton
                   className="button button--secondary"
                   onClick={history.retry}
                 >
                   Обновить результаты
-                </button>
+                </ActionButton>
               }
             >
               <DataView result={history}>
@@ -890,12 +894,12 @@ function Workspace({
                         </td>
                         <td>{jobStatus[item.status]}</td>
                         <td>
-                          <button
+                          <ActionButton
                             className="button button--secondary"
                             onClick={() => setSelected(item.id)}
                           >
                             Открыть {item.id.slice(0, 8)}
-                          </button>
+                          </ActionButton>
                         </td>
                       </tr>
                     ))}
@@ -998,12 +1002,12 @@ export default function MathBuilder() {
                     </select>
                   </Field>
                   {edit && (
-                    <button
+                    <ActionButton
                       className="button button--secondary"
                       onClick={() => setEdit(undefined)}
                     >
                       Создать отдельную модель
-                    </button>
+                    </ActionButton>
                   )}
                   {!entry && (
                     <a href="/research/features">
@@ -1066,12 +1070,12 @@ export default function MathBuilder() {
                       {items.map((item) => (
                         <tr key={item.id}>
                           <th scope="row">
-                            <button
+                            <ActionButton
                               className="button button--secondary"
                               onClick={() => show(view, item.id)}
                             >
                               {item.name}
-                            </button>
+                            </ActionButton>
                           </th>
                           <td>{item.version}</td>
                           <td>{modelKinds[item.model_type]}</td>

@@ -1,3 +1,4 @@
+import { themedChart, useVisualTheme } from "./analytic-theme";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { init, use } from "echarts/core";
 import { BarChart } from "echarts/charts";
@@ -17,40 +18,38 @@ use([BarChart, GridComponent, TooltipComponent, CanvasRenderer]);
 
 function Distribution({ title, bins }: { title: string; bins: Bin[] }) {
   const surface = useRef<HTMLDivElement>(null);
+  const theme = useVisualTheme();
   useEffect(() => {
     if (!surface.current) return;
     const chart = init(surface.current);
-    chart.setOption({
-      animation: false,
-      textStyle: {
-        fontFamily: "Segoe UI, Arial, sans-serif",
-        color: "#5d5f65",
-      },
-      tooltip: { trigger: "axis", renderMode: "richText" },
-      grid: { top: 18, right: 12, bottom: 45, left: 45 },
-      xAxis: {
-        type: "category",
-        data: bins.map(({ label }) => label),
-        axisLabel: { rotate: bins.length > 5 ? 27 : 0, hideOverlap: true },
-        axisTick: { alignWithLabel: true },
-      },
-      yAxis: { type: "value", minInterval: 1 },
-      series: [
-        {
-          type: "bar",
-          data: bins.map(({ count }) => count),
-          itemStyle: { color: "#ad4215", borderRadius: [4, 4, 0, 0] },
-          barMaxWidth: 42,
+    chart.setOption(
+      themedChart({
+        tooltip: { trigger: "axis", renderMode: "richText" },
+        grid: { top: 18, right: 12, bottom: 45, left: 45 },
+        xAxis: {
+          type: "category",
+          data: bins.map(({ label }) => label),
+          axisLabel: { rotate: bins.length > 5 ? 27 : 0, hideOverlap: true },
+          axisTick: { alignWithLabel: true },
         },
-      ],
-    });
+        yAxis: { type: "value", minInterval: 1 },
+        series: [
+          {
+            type: "bar",
+            data: bins.map(({ count }) => count),
+            itemStyle: { borderRadius: [4, 4, 0, 0] },
+            barMaxWidth: 42,
+          },
+        ],
+      }),
+    );
     const observer = new ResizeObserver(() => chart.resize());
     observer.observe(surface.current);
     return () => {
       observer.disconnect();
       chart.dispose();
     };
-  }, [bins]);
+  }, [bins, theme]);
 
   return (
     <Panel title={title}>

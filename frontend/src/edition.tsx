@@ -1,3 +1,10 @@
+import type { Presentation, PrintSource } from "./print-source";
+import type {
+  ActionProps,
+  EmptyNoticeProps,
+  NoticeLoadingProps,
+  StatusBadgeProps,
+} from "./component-ui";
 import type { ComponentType, ReactNode } from "react";
 import {
   product,
@@ -15,6 +22,10 @@ export type Crumb = { label: string; href?: string };
 
 export interface EditionProfile {
   native: boolean;
+  Action?: ComponentType<ActionProps>;
+  Loading?: ComponentType<NoticeLoadingProps>;
+  StatusBadge?: ComponentType<StatusBadgeProps>;
+  Empty?: ComponentType<EmptyNoticeProps>;
   Identity: ComponentType<IdentityProps>;
   Mark: ComponentType<Pick<IdentityProps, "theme">>;
   Breadcrumbs: ComponentType<{ entries: readonly Crumb[] }>;
@@ -26,7 +37,10 @@ export interface EditionProfile {
     sidebar: Sidebar;
     navigation: NavigationEntry[];
   }) => void;
-  presentDocument?: (html: string) => Promise<string>;
+  presentDocument?: (
+    source: PrintSource,
+    choice: Presentation,
+  ) => Promise<string>;
 }
 
 function Identity() {

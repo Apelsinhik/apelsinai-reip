@@ -1,3 +1,5 @@
+import { analyticalColors, useVisualTheme } from "./analytic-theme";
+import { ActionButton } from "./component-ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Map as LocalMap, LngLatBounds, NavigationControl } from "maplibre-gl";
 import type { FeatureCollection, Polygon } from "geojson";
@@ -309,18 +311,43 @@ function Charts({ data, currency }: { data: Series; currency: string }) {
   );
 }
 
+function spatialScale(cells: Cell[]) {
+  const medians = cells
+    .flatMap((cell) => [cell.base.median, cell.current.median])
+    .filter((number): number is number => number !== null);
+  const extent = medians.length
+    ? ([Math.min(...medians), Math.max(...medians)] as const)
+    : null;
+  const absoluteChange = Math.max(
+    0,
+    ...cells.map((cell) => Math.abs(cell.median_delta ?? 0)),
+  );
+  return { extent, absoluteChange };
+}
+
 function CellMap({
   cells,
   mode,
+  picked,
   onCell,
   basemap,
 }: {
   cells: Cell[];
   mode: "base" | "current" | "change";
+  picked: number;
   onCell: (value: number) => void;
   basemap?: Basemap;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<LocalMap | null>(null);
+  const active = useRef(picked);
+  active.current = picked;
+  const theme = useVisualTheme();
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map?.getLayer("temporal-active"))
+      map.setFilter("temporal-active", ["==", ["get", "index"], picked]);
+  }, [picked]);
   useEffect(() => {
     const container = root.current;
     if (!container || !cells.length) return;
@@ -329,6 +356,9 @@ function CellMap({
       style: mapStyle(basemap),
       attributionControl: { compact: true },
     });
+    mapRef.current = map;
+    const colors = analyticalColors();
+    const scale = spatialScale(cells);
     const bounds = new LngLatBounds();
     const features: FeatureCollection<Polygon> = {
       type: "FeatureCollection",
@@ -336,14 +366,36 @@ function CellMap({
         for (const [lng, lat] of cell.geometry.coordinates[0] ?? []) {
           if (lng !== undefined && lat !== undefined) bounds.extend([lng, lat]);
         }
-        const positive =
-          mode === "change" ? cell.median_delta : cell[mode].median;
+        const value = mode === "change" ? cell.median_delta : cell[mode].median;
+        let color = colors.noData;
+        if (value !== null && mode === "change") {
+          const half = scale.absoluteChange / 2;
+          const index =
+            value === 0
+              ? 2
+              : value < 0
+                ? value < -half
+                  ? 0
+                  : 1
+                : value <= half
+                  ? 3
+                  : 4;
+          color = colors.diverging[index]!;
+        } else if (value !== null && scale.extent) {
+          const [low, high] = scale.extent;
+          const index =
+            high === low
+              ? 2
+              : Math.min(4, Math.floor((5 * (value - low)) / (high - low)));
+          color = colors.sequential[index]!;
+        }
         return {
           type: "Feature",
           geometry: cell.geometry,
           properties: {
             index,
-            band: positive === null ? "unknown" : positive < 0 ? "down" : "up",
+            color,
+            unknown: value === null,
           },
         };
       }),
@@ -356,18 +408,17 @@ function CellMap({
         source: "temporal-cells",
         type: "fill",
         paint: {
-          "fill-color": [
-            "match",
-            ["get", "band"],
-            "up",
-            "#ba591f",
-            "down",
-            "#287596",
-            "#838681",
-          ],
-          "fill-opacity": 0.52,
-          "fill-outline-color": "#392f29",
+          "fill-color": ["get", "color"],
+          "fill-opacity": 0.65,
+          "fill-outline-color": colors.outline,
         },
+      });
+      map.addLayer({
+        id: "temporal-active",
+        source: "temporal-cells",
+        type: "line",
+        filter: ["==", ["get", "index"], active.current],
+        paint: { "line-width": 4, "line-color": colors.selected },
       });
       map.fitBounds(bounds, { padding: 35, maxZoom: 14, duration: 0 });
       map.on("click", "temporal-cells", (event) => {
@@ -380,9 +431,10 @@ function CellMap({
     });
     return () => {
       delete container.dataset.mapReady;
+      mapRef.current = null;
       map.remove();
     };
-  }, [cells, mode, onCell, basemap]);
+  }, [cells, mode, onCell, basemap, theme]);
   return (
     <div
       ref={root}
@@ -392,11 +444,12 @@ function CellMap({
   );
 }
 
-function SpatialMap({ data }: { data: Spatial }) {
+function SpatialMap({ data, currency }: { data: Spatial; currency: string }) {
   const maps = useApi("maps", readMaps);
   const [mode, setMode] = useState<"base" | "current" | "change">("change");
   const [picked, setPicked] = useState(0);
   const cell = data.cells[picked];
+  const scale = spatialScale(data.cells);
   return (
     <Panel title="Пространственная динамика">
       {cell ? (
@@ -415,6 +468,7 @@ function SpatialMap({ data }: { data: Spatial }) {
           <CellMap
             cells={data.cells}
             mode={mode}
+            picked={picked}
             onCell={setPicked}
             basemap={
               maps.state.phase === "ready"
@@ -422,6 +476,51 @@ function SpatialMap({ data }: { data: Spatial }) {
                 : undefined
             }
           />
+          <ul className="gis-legend" aria-label="Шкала сравнения периодов">
+            {mode === "change" ? (
+              <>
+                <li>
+                  <span
+                    className="legend-swatch"
+                    style={{ background: "var(--viz-diverge-1)" }}
+                  />
+                  Снижение до −{fmt.format(scale.absoluteChange)} {currency}
+                </li>
+                <li>
+                  <span
+                    className="legend-swatch"
+                    style={{ background: "var(--viz-diverge-3)" }}
+                  />
+                  Ноль · без изменения
+                </li>
+                <li>
+                  <span
+                    className="legend-swatch"
+                    style={{ background: "var(--viz-diverge-5)" }}
+                  />
+                  Рост до +{fmt.format(scale.absoluteChange)} {currency}
+                </li>
+              </>
+            ) : (
+              scale.extent && (
+                <li>
+                  <span
+                    className="legend-swatch"
+                    style={{ background: "var(--viz-sequence-3)" }}
+                  />
+                  Общая шкала двух периодов · {fmt.format(scale.extent[0])}–
+                  {fmt.format(scale.extent[1])} {currency}
+                </li>
+              )
+            )}
+            <li>
+              <span
+                className="legend-scarce"
+                style={{ background: "var(--viz-no-data)" }}
+              />
+              Нет сопоставимого значения или малая выборка
+            </li>
+          </ul>
           <label>
             Ячейка{" "}
             <select
@@ -445,6 +544,33 @@ function SpatialMap({ data }: { data: Spatial }) {
               ? "Медиана публикуется от пяти цен в ячейке."
               : "Охват периодов несопоставим."}
           </p>
+          <details className="expand">
+            <summary>Таблица ячеек и охвата</summary>
+            <DataTable
+              title="Ячейки пространственной динамики"
+              columns={[
+                "Ячейка",
+                "База · объявления",
+                "Текущий период · объявления",
+                "Медиана базы, " + currency,
+                "Текущая медиана, " + currency,
+                "Изменение, " + currency,
+              ]}
+            >
+              {data.cells.map((item) => (
+                <tr key={item.x + ":" + item.y}>
+                  <th scope="row">
+                    {item.x} / {item.y}
+                  </th>
+                  <td>{item.base.listings}</td>
+                  <td>{item.current.listings}</td>
+                  <td>{number(item.base.median)}</td>
+                  <td>{number(item.current.median)}</td>
+                  <td>{number(item.median_delta)}</td>
+                </tr>
+              ))}
+            </DataTable>
+          </details>
           {(["base", "current"] as const).map((label) => (
             <details className="expand" key={label}>
               <summary>
@@ -716,9 +842,9 @@ function RegisterForm({ onSave }: { onSave: () => void }) {
                 <option value="unavailable">Источник недоступен</option>
               </select>
             </label>
-            <button className="button" disabled={busy}>
+            <ActionButton className="button" disabled={busy}>
               Сохранить снимок
-            </button>
+            </ActionButton>
             {message && <p role="status">{message}</p>}
             {error != null && <ErrorNotice error={error} />}
           </form>
@@ -887,14 +1013,14 @@ function Dynamics({
             required
           />
         </label>
-        <button className="button" disabled={busy}>
+        <ActionButton className="button" disabled={busy}>
           Рассчитать динамику
-        </button>
+        </ActionButton>
       </form>
       {busy && <p role="status">Рассчитываем…</p>}
       {error != null && <ErrorNotice error={error} />}
       {result && <Charts data={result} currency={currency} />}
-      {map && <SpatialMap data={map} />}
+      {map && <SpatialMap data={map} currency={currency} />}
     </Panel>
   );
 }
@@ -956,20 +1082,20 @@ export default function MarketMonitoring() {
                   {entries.filter((row) => row.coverage !== "complete").length}.
                 </p>
                 <div className="form-actions">
-                  <button
+                  <ActionButton
                     className="button button--secondary"
                     aria-pressed={view === "dynamics"}
                     onClick={() => setView("dynamics")}
                   >
                     Динамика рынка
-                  </button>
-                  <button
+                  </ActionButton>
+                  <ActionButton
                     className="button button--secondary"
                     aria-pressed={view === "history"}
                     onClick={() => setView("history")}
                   >
                     История объявлений
-                  </button>
+                  </ActionButton>
                 </div>
               </Panel>
               {view === "history" ? (

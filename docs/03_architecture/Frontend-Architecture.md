@@ -84,3 +84,7 @@ React, TypeScript, Vite, маршруты и прикладное состоян
 ## PHASE 10.2–10.4 · Реализованная граница
 
 Приложение сохраняет один маршрутизатор. ApplicationShell отвечает за состояние темы и навигации. Vite выбирает публичный или локальный Native-адаптер. Обе сборки используют общие представления данных. Нативные компоненты идентичности, токены и Manrope загружаются из локальной закреплённой поставки. Дополнительно Native может оформить уже разрешённый к экспорту HTML. [Application Foundation](Application-Foundation-Report.md) · [ProductConfig](ProductConfig-Integration-Report.md)
+
+## PHASE 10.5–10.6 · Контракты представления
+
+`EditionProfile` связывает общие кнопки и состояния с Public HTML или разрешённым Native UI. `analytic-theme` применяет вычисленные CSS-роли к существующим сериям. GIS Studio меняет стиль без пересоздания карты. Печатное представление получает авторизованную сохранённую версию через прежний экспорт JSON. [Матрица](Component-Integration-Matrix.md) · [Визуализация](Analytical-Visualization-Specification.md) · [Паспорта](Passport-Presentation-Profile-Specification.md)

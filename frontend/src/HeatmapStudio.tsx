@@ -1,3 +1,5 @@
+import { analyticalColors, useVisualTheme } from "./analytic-theme";
+import { ActionButton } from "./component-ui";
 import {
   useCallback,
   useMemo,
@@ -56,7 +58,13 @@ type Heatmap = FeatureCollection<Polygon, Cell> & {
     metric: string;
   };
 };
-type Colour = { cell_id: string; label: string; metric_color: string };
+type Colour = {
+  cell_id: string;
+  label: string;
+  metric_color: string;
+  metric_status: string;
+  is_selected: boolean;
+};
 type CellRows = {
   total: number;
   items: {
@@ -74,8 +82,6 @@ type MapView = (
 ) => ReactNode;
 
 const initial = "mode=density&cell_m=1000&min_sample=5&quality=accepted";
-const colors = ["#dceae3", "#a9cfba", "#6fa889", "#397958", "#14573a"];
-const scarce = "#b2b5b1";
 const primaryMetric: Record<string, string> = {
   apartment: "apartment_m2",
   residential_house: "building_m2",
@@ -146,22 +152,22 @@ function CellListings({
             </ul>
           )}
           {data.next_after_row !== null && (
-            <button
+            <ActionButton
               type="button"
               className="button button--secondary"
               onClick={() => setAfter(data.next_after_row!)}
             >
               Следующие объявления
-            </button>
+            </ActionButton>
           )}
           {after > 0 && (
-            <button
+            <ActionButton
               type="button"
               className="button button--secondary"
               onClick={() => setAfter(0)}
             >
               К первой странице
-            </button>
+            </ActionButton>
           )}
         </div>
       )}
@@ -211,6 +217,12 @@ function Result({
   stat: "median" | "mean" | "observations" | "observations_per_km2";
 }) {
   const [selected, setSelected] = useState<string>();
+  const theme = useVisualTheme();
+  const scale = useMemo(() => {
+    const color = analyticalColors();
+    return { colors: color.sequential, scarce: color.noData };
+  }, [theme]);
+  const { colors, scarce } = scale;
   const cell = data.features.find(
     (item) => item.properties.cell_id === selected,
   )?.properties;
@@ -246,11 +258,13 @@ function Result({
             cell_id: item.properties.cell_id,
             label: description,
             metric_color: value === null ? scarce : colors[index]!,
+            metric_status: item.properties.sample_status,
+            is_selected: item.properties.cell_id === selected,
           },
         };
       }),
     }),
-    [data, stat, lower, upper],
+    [data, stat, lower, upper, colors, scarce, selected],
   );
   const summary = data.summary;
   const currency = data.parameters.currency ?? "";
@@ -323,7 +337,7 @@ function Result({
       )}
       {data.parameters.mode === "price" && (
         <p>
-          Серый цвет показывает ячейки с выборкой меньше{" "}
+          Метка «Недостаточно наблюдений» относится к выборке меньше{" "}
           {data.parameters.min_sample}. Для дома предложение может включать
           участок.
         </p>
@@ -335,7 +349,10 @@ function Result({
         {ranges &&
           (lower === upper ? (
             <li>
-              <span style={{ background: colors[2] }} />
+              <span
+                className="legend-swatch"
+                style={{ background: colors[2] }}
+              />
               {fmt(lower)} {unit}
             </li>
           ) : (
@@ -345,7 +362,10 @@ function Result({
                 lower + ((upper - lower) * (index + 1)) / colors.length;
               return (
                 <li key={color}>
-                  <span style={{ background: color }} />
+                  <span
+                    className="legend-swatch"
+                    style={{ background: color }}
+                  />
                   {fmt(left)} – {fmt(right)} {unit}
                 </li>
               );
@@ -353,20 +373,38 @@ function Result({
           ))}
         {data.parameters.mode === "price" && (
           <li>
-            <span style={{ background: scarce }} />
+            <span className="legend-scarce" style={{ background: scarce }} />
             Недостаточно наблюдений
           </li>
         )}
       </ul>
       <div>
-        <button
+        <ActionButton
           type="button"
           className="button button--secondary"
           onClick={() => saveRecipe(version, query, data, stat)}
         >
           Скачать параметры расчёта
-        </button>
+        </ActionButton>
       </div>
+      <label className="field">
+        Ячейка карты
+        <select
+          value={selected ?? ""}
+          onChange={(event) =>
+            setSelected(event.currentTarget.value || undefined)
+          }
+        >
+          <option value="">Выберите ячейку</option>
+          {data.features.map(({ properties }) => (
+            <option key={properties.cell_id} value={properties.cell_id}>
+              {properties.cell_id} · {fmt(properties.observations)} наблюдений
+              {properties.sample_status === "insufficient" &&
+                " · недостаточно наблюдений"}
+            </option>
+          ))}
+        </select>
+      </label>
       {renderMap(shapes, opacity, setSelected)}
       {cell && (
         <Panel title={"Ячейка " + cell.cell_id}>
@@ -633,9 +671,9 @@ export default function HeatmapStudio({
           </label>
         </div>
         <div>
-          <button type="submit" className="button button--primary">
+          <ActionButton type="submit" className="button button--primary">
             Рассчитать карту
-          </button>
+          </ActionButton>
         </div>
       </form>
       {result.state.phase === "loading" && (

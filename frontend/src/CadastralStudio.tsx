@@ -1,3 +1,4 @@
+import { ActionButton } from "./component-ui";
 import { useCallback, useState, type FormEvent } from "react";
 import { DataView, ErrorNotice, Panel, useApi } from "./data-ui";
 import { number, propertyLabels, request, type PropertyType } from "./research";
@@ -252,13 +253,13 @@ function ResolutionRecord({
                     <p>
                       {item.source_reference} · {item.observed_on}
                     </p>
-                    <button
+                    <ActionButton
                       type="button"
                       className="button button--secondary"
                       onClick={() => show(item.layer_id)}
                     >
                       Показать геометрию кандидата
-                    </button>
+                    </ActionButton>
                   </li>
                 ))}
               </ul>
@@ -371,13 +372,13 @@ function ResolutionRecord({
                 </label>
               </div>
               <div>
-                <button
+                <ActionButton
                   className="button button--primary"
                   disabled={busy}
                   type="submit"
                 >
                   Сохранить решение
-                </button>
+                </ActionButton>
               </div>
               {notice && <p role="status">{notice}</p>}
               {error !== undefined && <ErrorNotice error={error} />}
@@ -425,9 +426,9 @@ export default function CadastralStudio({
             defaultValue={selected ?? undefined}
           />
         </label>
-        <button className="button button--secondary" type="submit">
+        <ActionButton className="button button--secondary" type="submit">
           Найти кандидатов
-        </button>
+        </ActionButton>
       </form>
       {row && (
         <ResolutionRecord

@@ -1,3 +1,10 @@
+import {
+  analyticalColors,
+  seriesSymbols,
+  themedChart,
+  useVisualTheme,
+} from "./analytic-theme";
+import { ActionButton } from "./component-ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScatterChart } from "echarts/charts";
 import {
@@ -57,6 +64,7 @@ const ongoing = (job: Job) => ["queued", "running"].includes(job.status);
 
 function Scatter({ report, residual }: { report: Report; residual: boolean }) {
   const surface = useRef<HTMLDivElement>(null);
+  const theme = useVisualTheme();
   useEffect(() => {
     if (!surface.current) return;
     const cluster = report.points ?? [];
@@ -64,68 +72,63 @@ function Scatter({ report, residual }: { report: Report; residual: boolean }) {
       (item) => item.partition === "test",
     );
     if (!cluster.length && !predictions.length) return;
-    const colors = [
-      "#ac471d",
-      "#155f87",
-      "#56834d",
-      "#633d81",
-      "#a88926",
-      "#48636f",
-    ];
+    const colors = analyticalColors().categorical;
     const chart = init(surface.current);
-    chart.setOption({
-      animation: false,
-      legend: { top: 0 },
-      tooltip: { trigger: "item", renderMode: "richText" },
-      grid: { left: 85, right: 40, top: 42, bottom: 48 },
-      xAxis: {
-        type: "value",
-        nameLocation: "middle",
-        nameGap: 27,
-        name: cluster.length ? "PCA 1" : "Факт, " + report.currency,
-        scale: true,
-      },
-      yAxis: {
-        type: "value",
-        nameLocation: "middle",
-        nameGap: 60,
-        name: cluster.length
-          ? "PCA 2"
-          : (residual ? "Остаток, " : "Прогноз, ") + report.currency,
-        scale: true,
-      },
-      series: cluster.length
-        ? [...new Set(cluster.map((item) => item.cluster))]
-            .sort((a, b) => a - b)
-            .map((group) => ({
-              name: "Кластер " + (group + 1),
-              type: "scatter",
-              data: cluster
-                .filter((point) => point.cluster === group)
-                .map((point) => [point.x, point.y]),
-              symbolSize: 9,
-              itemStyle: { color: colors[group % colors.length] },
-            }))
-        : [
-            {
-              name: "Контрольная выборка",
-              type: "scatter",
-              symbolSize: 9,
-              itemStyle: { color: colors[0] },
-              data: predictions.map((item) => [
-                item.actual,
-                residual ? item.residual : item.prediction,
-              ]),
-            },
-          ],
-    });
+    chart.setOption(
+      themedChart({
+        legend: { top: 0 },
+        tooltip: { trigger: "item", renderMode: "richText" },
+        grid: { left: 85, right: 40, top: 42, bottom: 48 },
+        xAxis: {
+          type: "value",
+          nameLocation: "middle",
+          nameGap: 27,
+          name: cluster.length ? "PCA 1" : "Факт, " + report.currency,
+          scale: true,
+        },
+        yAxis: {
+          type: "value",
+          nameLocation: "middle",
+          nameGap: 60,
+          name: cluster.length
+            ? "PCA 2"
+            : (residual ? "Остаток, " : "Прогноз, ") + report.currency,
+          scale: true,
+        },
+        series: cluster.length
+          ? [...new Set(cluster.map((item) => item.cluster))]
+              .sort((a, b) => a - b)
+              .map((group) => ({
+                name: "Кластер " + (group + 1),
+                type: "scatter",
+                data: cluster
+                  .filter((point) => point.cluster === group)
+                  .map((point) => [point.x, point.y]),
+                symbolSize: 9,
+                symbol: seriesSymbols[group % seriesSymbols.length],
+                itemStyle: { color: colors[group % colors.length] },
+              }))
+          : [
+              {
+                name: "Контрольная выборка",
+                type: "scatter",
+                symbolSize: 9,
+                itemStyle: { color: colors[0] },
+                data: predictions.map((item) => [
+                  item.actual,
+                  residual ? item.residual : item.prediction,
+                ]),
+              },
+            ],
+      }),
+    );
     const observer = new ResizeObserver(() => chart.resize());
     observer.observe(surface.current);
     return () => {
       observer.disconnect();
       chart.dispose();
     };
-  }, [report, residual]);
+  }, [report, residual, theme]);
   if (!report.points?.length && !report.predictions?.length) return null;
   return (
     <div
@@ -437,7 +440,7 @@ function Workspace({
             </label>
           ))}
         </fieldset>
-        <button
+        <ActionButton
           className="button button--primary"
           disabled={
             busy ||
@@ -464,7 +467,7 @@ function Workspace({
           }
         >
           Запустить эксперимент
-        </button>
+        </ActionButton>
       </Panel>
       {job && (
         <>
@@ -475,7 +478,7 @@ function Workspace({
             </p>
             <p className="studio-hash">{job.id}</p>
             {ongoing(job) && (
-              <button
+              <ActionButton
                 className="button button--secondary"
                 disabled={busy}
                 onClick={() =>
@@ -485,7 +488,7 @@ function Workspace({
                 }
               >
                 Остановить
-              </button>
+              </ActionButton>
             )}
           </Panel>
           <Results job={job} />
@@ -494,9 +497,12 @@ function Workspace({
       <Panel
         title="История и сравнение"
         action={
-          <button className="button button--secondary" onClick={history.retry}>
+          <ActionButton
+            className="button button--secondary"
+            onClick={history.retry}
+          >
             Обновить историю
-          </button>
+          </ActionButton>
         }
       >
         <DataView result={history}>
@@ -549,12 +555,12 @@ function Workspace({
                           : "—"}
                       </td>
                       <td>
-                        <button
+                        <ActionButton
                           className="button button--secondary"
                           onClick={() => void open(item.id)}
                         >
                           Открыть {item.id.slice(0, 8)}
-                        </button>
+                        </ActionButton>
                       </td>
                     </tr>
                   ))}

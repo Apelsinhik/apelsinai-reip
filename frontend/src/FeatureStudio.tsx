@@ -1,3 +1,4 @@
+import { ActionButton } from "./component-ui";
 import { useState } from "react";
 import { DataTable, DataView, ErrorNotice, Panel, useApi } from "./data-ui";
 import {
@@ -358,7 +359,7 @@ export default function FeatureStudio({ version }: { version: string }) {
           ))}
         </div>
         <div className="form-actions">
-          <button
+          <ActionButton
             className="button button--secondary"
             disabled={busy || !formula.expression}
             onClick={() =>
@@ -373,8 +374,8 @@ export default function FeatureStudio({ version }: { version: string }) {
             }
           >
             Проверить формулу
-          </button>
-          <button
+          </ActionButton>
+          <ActionButton
             className="button button--secondary"
             disabled={busy || !formula.expression}
             onClick={() =>
@@ -385,7 +386,7 @@ export default function FeatureStudio({ version }: { version: string }) {
             }
           >
             Сохранить версию формулы
-          </button>
+          </ActionButton>
         </div>
         {formulaResult && (
           <p role="status">
@@ -474,7 +475,7 @@ export default function FeatureStudio({ version }: { version: string }) {
           </label>
         </div>
         <div className="form-actions">
-          <button
+          <ActionButton
             className="button button--secondary"
             disabled={busy || !command.feature_ids.length}
             onClick={() =>
@@ -485,8 +486,8 @@ export default function FeatureStudio({ version }: { version: string }) {
             }
           >
             Предпросмотр матрицы
-          </button>
-          <button
+          </ActionButton>
+          <ActionButton
             className="button button--primary"
             disabled={busy || !command.feature_ids.length}
             onClick={() =>
@@ -500,7 +501,7 @@ export default function FeatureStudio({ version }: { version: string }) {
             }
           >
             Создать Feature Dataset
-          </button>
+          </ActionButton>
         </div>
       </Panel>
       <Panel title="Сохранённая версия">
@@ -512,21 +513,21 @@ export default function FeatureStudio({ version }: { version: string }) {
               onChange={(event) => setStoredId(event.currentTarget.value)}
             />
           </label>
-          <button
+          <ActionButton
             className="button button--secondary"
             disabled={busy || !storedId}
             onClick={() => void perform(() => open(storedId))}
           >
             Открыть версию
-          </button>
+          </ActionButton>
           {saved?.export_allowed && (
-            <button
+            <ActionButton
               className="button button--secondary"
               disabled={busy}
               onClick={() => void exportRows()}
             >
               Скачать JSON
-            </button>
+            </ActionButton>
           )}
           {saved && (
             <a
@@ -543,7 +544,7 @@ export default function FeatureStudio({ version }: { version: string }) {
               SHA-256 манифеста {saved.recipe_sha256}
             </p>
             <div className="form-actions">
-              <button
+              <ActionButton
                 className="button button--secondary"
                 disabled={busy || saved.offset === 0}
                 onClick={() =>
@@ -551,8 +552,8 @@ export default function FeatureStudio({ version }: { version: string }) {
                 }
               >
                 Назад
-              </button>
-              <button
+              </ActionButton>
+              <ActionButton
                 className="button button--secondary"
                 disabled={busy || saved.offset + 50 >= saved.quality.rows}
                 onClick={() =>
@@ -560,7 +561,7 @@ export default function FeatureStudio({ version }: { version: string }) {
                 }
               >
                 Следующие строки
-              </button>
+              </ActionButton>
             </div>
           </>
         )}

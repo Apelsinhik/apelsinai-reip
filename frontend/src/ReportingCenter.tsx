@@ -1,3 +1,4 @@
+import { ActionButton } from "./component-ui";
 import { edition } from "@reip/edition";
 import { NativeDocumentView } from "./NativeDocumentView";
 import { Fragment, useCallback, useState } from "react";
@@ -250,12 +251,12 @@ function Saved({
                 Версия {entry.version} · {entry.created_at.slice(0, 10)}
               </p>
               <div className="form-actions">
-                <button
+                <ActionButton
                   className="button button--secondary"
                   onClick={() => edit(entry)}
                 >
                   Настроить новую версию
-                </button>
+                </ActionButton>
                 {entry.export_allowed ? (
                   <>
                     <a
@@ -324,7 +325,9 @@ function Saved({
 }
 
 function PrintView({ id }: { id: string }) {
-  const route = "/api/v1/research/reports/versions/" + id + "/export/html";
+  const exportBase =
+    "/api/v1/research/reports/versions/" + encodeURIComponent(id) + "/export/";
+  const route = exportBase + "html";
   const frame = "report-print-frame";
   const native =
     new URLSearchParams(location.search).get("presentation") === "native"
@@ -333,14 +336,18 @@ function PrintView({ id }: { id: string }) {
   if (native) {
     return (
       <Panel title="Локальное оформление документа">
-        <NativeDocumentView route={route} present={native} />
+        <NativeDocumentView
+          key={exportBase}
+          route={exportBase + "json"}
+          present={native}
+        />
       </Panel>
     );
   }
   return (
     <Panel title="Локальная печать">
       <p>В диалоге печати выберите «Сохранить как PDF».</p>
-      <button
+      <ActionButton
         className="button"
         onClick={async () => {
           const response = await fetch(route, {
@@ -357,7 +364,7 @@ function PrintView({ id }: { id: string }) {
         }}
       >
         Печатать документ
-      </button>
+      </ActionButton>
       <iframe
         id={frame}
         title="Аналитический документ"
@@ -699,16 +706,16 @@ function Editor({
               </fieldset>
             )}
             <div className="form-actions">
-              <button
+              <ActionButton
                 className="button button--secondary"
                 value="preview"
                 disabled={busy}
               >
                 Предпросмотр
-              </button>
-              <button className="button" value="save" disabled={busy}>
+              </ActionButton>
+              <ActionButton className="button" value="save" disabled={busy}>
                 Сохранить версию
-              </button>
+              </ActionButton>
             </div>
           </form>
         )}
@@ -742,7 +749,7 @@ export default function ReportingCenter({
   return (
     <>
       <div className="form-actions">
-        <button
+        <ActionButton
           className="button button--secondary"
           onClick={() => {
             setParent(undefined);
@@ -750,13 +757,13 @@ export default function ReportingCenter({
           }}
         >
           Новый документ
-        </button>
-        <button
+        </ActionButton>
+        <ActionButton
           className="button button--secondary"
           onClick={() => setView("history")}
         >
           История версий
-        </button>
+        </ActionButton>
       </div>
       {view === "editor" && (
         <Editor

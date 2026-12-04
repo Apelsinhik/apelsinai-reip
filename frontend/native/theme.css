@@ -96,3 +96,35 @@
     --motion-quick: 0ms;
   }
 }
+
+:root[data-reip-edition="native"][data-apelsinai] {
+  --viz-axis: var(--ap-semantic-data-axis);
+  --viz-grid: var(--ap-semantic-data-grid);
+  --viz-legend: var(--ap-semantic-data-legend);
+  --viz-outline: var(--ap-semantic-data-outline);
+  --viz-no-data: var(--ap-semantic-data-no-data);
+  --viz-no-data-text: var(--ap-semantic-data-no-data-text);
+  --viz-tooltip: var(--ap-semantic-data-tooltip);
+  --viz-tooltip-text: var(--ap-semantic-data-tooltip-text);
+  --viz-selected: var(--ap-semantic-data-selected);
+  --viz-highlight: var(--ap-semantic-data-highlight);
+  --viz-comparison: var(--ap-semantic-data-comparison);
+  --viz-positive: var(--ap-semantic-data-positive);
+  --viz-negative: var(--ap-semantic-data-negative);
+  --viz-category-1: var(--ap-semantic-data-categorical-s1);
+  --viz-category-2: var(--ap-semantic-data-categorical-s2);
+  --viz-category-3: var(--ap-semantic-data-categorical-s3);
+  --viz-category-4: var(--ap-semantic-data-categorical-s4);
+  --viz-category-5: var(--ap-semantic-data-categorical-s5);
+  --viz-category-6: var(--ap-semantic-data-categorical-s6);
+  --viz-sequence-1: var(--ap-semantic-data-sequential-s1);
+  --viz-sequence-2: var(--ap-semantic-data-sequential-s2);
+  --viz-sequence-3: var(--ap-semantic-data-sequential-s3);
+  --viz-sequence-4: var(--ap-semantic-data-sequential-s4);
+  --viz-sequence-5: var(--ap-semantic-data-sequential-s5);
+  --viz-diverge-1: var(--ap-semantic-data-diverging-s1);
+  --viz-diverge-2: var(--ap-semantic-data-diverging-s2);
+  --viz-diverge-3: var(--ap-semantic-data-diverging-s3);
+  --viz-diverge-4: var(--ap-semantic-data-diverging-s4);
+  --viz-diverge-5: var(--ap-semantic-data-diverging-s5);
+}

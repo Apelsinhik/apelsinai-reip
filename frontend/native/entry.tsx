@@ -1,5 +1,9 @@
 import {
   ApplicationFooter,
+  Button,
+  Badge,
+  EmptyState,
+  LoadingState,
   BrandMark,
   BrandSignature,
   Breadcrumbs,
@@ -36,14 +40,25 @@ function Identity({ theme, full }: IdentityProps) {
 
 export const edition: EditionProfile = {
   native: true,
+  Action: ({ className, ...props }) => (
+    <Button
+      variant={className?.includes("button--primary") ? "primary" : "secondary"}
+      className={className}
+      busy={props["aria-busy"] === true || props["aria-busy"] === "true"}
+      {...props}
+    />
+  ),
+  Loading: LoadingState,
+  StatusBadge: Badge,
+  Empty: EmptyState,
   Identity,
   Mark: ({ theme }) => <BrandMark assets={assets} surface={theme} />,
   Breadcrumbs,
   Footer: ApplicationFooter,
   fontNotice,
-  async presentDocument(html) {
+  async presentDocument(source, choice) {
     const { presentDocument } = await import("./document-presentation");
-    return presentDocument(html, assets);
+    return presentDocument(source, choice, assets);
   },
   updateDocument({ title, theme, sidebar, navigation }) {
     const config = createProductConfig({

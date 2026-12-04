@@ -1,3 +1,4 @@
+import { ActionButton } from "./component-ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ai,
@@ -199,6 +200,12 @@ function CandidateCard({
           .join(", ")}
       </p>
       <p>Извлечено: {valueText(candidate.extracted_value)}</p>
+      {candidate.evidence.length > 0 && (
+        <p className="panel-description">
+          Цитата подтверждает происхождение значения из текста. Само утверждение
+          источника требует отдельной проверки.
+        </p>
+      )}
       {sourceValue && <p>Исходное поле: {sourceValue.raw}</p>}
       {(candidate.conflict_reasons.length
         ? candidate.conflict_reasons
@@ -287,7 +294,7 @@ function CandidateCard({
             </div>
           )}
           <div className="ai-actions">
-            <button
+            <ActionButton
               type="button"
               className="button button--secondary"
               disabled={
@@ -298,34 +305,34 @@ function CandidateCard({
               onClick={() => void submit("accept")}
             >
               Подтвердить
-            </button>
-            <button
+            </ActionButton>
+            <ActionButton
               type="button"
               className="button button--secondary"
               disabled={busy || (edit && !note.trim())}
               onClick={() => (edit ? void submit("correct") : setEdit(true))}
             >
               {edit ? "Сохранить исправление" : "Исправить"}
-            </button>
-            <button
+            </ActionButton>
+            <ActionButton
               type="button"
               className="button button--secondary"
               disabled={busy}
               onClick={() => void submit("reject")}
             >
               Отклонить
-            </button>
+            </ActionButton>
             {candidate.validation_status === "conflict" && (
-              <button
+              <ActionButton
                 type="button"
                 className="button button--secondary"
                 disabled={busy}
                 onClick={() => void submit("defer")}
               >
                 Оставить конфликт открытым
-              </button>
+              </ActionButton>
             )}
-            <button
+            <ActionButton
               type="button"
               className="button button--secondary"
               disabled={
@@ -340,7 +347,7 @@ function CandidateCard({
               {verify
                 ? "Сохранить внешнюю сверку"
                 : "Добавить внешний источник"}
-            </button>
+            </ActionButton>
           </div>
           {error instanceof SyntaxError ? (
             <p role="alert">Проверьте формат JSON.</p>
@@ -556,7 +563,7 @@ export default function AIEnrichment({ version }: { version: string }) {
           </DataView>
         )}
         <div className="ai-actions">
-          <button
+          <ActionButton
             type="button"
             className="button button--primary"
             disabled={
@@ -565,16 +572,16 @@ export default function AIEnrichment({ version }: { version: string }) {
             onClick={() => void start()}
           >
             Запустить анализ
-          </button>
+          </ActionButton>
           {run && running(run.status) && (
-            <button
+            <ActionButton
               type="button"
               className="button button--secondary"
               disabled={run.status === "stop_requested"}
               onClick={() => void stop()}
             >
               Остановить анализ
-            </button>
+            </ActionButton>
           )}
         </div>
         {error !== undefined && (
@@ -625,7 +632,7 @@ export default function AIEnrichment({ version }: { version: string }) {
               <ul className="ai-history">
                 {items.map((item) => (
                   <li key={item.id}>
-                    <button
+                    <ActionButton
                       className="button button--secondary"
                       type="button"
                       disabled={Boolean(run && running(run.status))}
@@ -637,7 +644,7 @@ export default function AIEnrichment({ version }: { version: string }) {
                     >
                       {new Date(item.created_at).toLocaleString("ru-RU")} ·{" "}
                       {modes[item.mode]} · {localized[item.status]}
-                    </button>
+                    </ActionButton>
                   </li>
                 ))}
               </ul>

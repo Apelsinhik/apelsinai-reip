@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { ActionButton, StatusBadge } from "./component-ui";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ApplicationShell, type NavigationGroup } from "./ApplicationShell";
 import { checkConnection, type ConnectionSnapshot } from "./api";
 import AIEnrichment from "./AIEnrichment";
@@ -46,7 +47,7 @@ type Page = keyof typeof routes;
 const pages: Record<Page, { title: string; intro: string; icon: IconName }> = {
   overview: {
     title: "Обзор",
-    intro: "Состояние локальных сервисов и переход к работе с данными.",
+    intro: "Импорт, проверка и анализ предложений жилой недвижимости.",
     icon: "overview",
   },
   sources: {
@@ -251,15 +252,6 @@ function useConnection() {
   };
 }
 
-function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return (
-    <span className={`badge badge--${tone}`}>
-      <span aria-hidden="true" />
-      {children}
-    </span>
-  );
-}
-
 function LocalServices({
   connection,
   refresh,
@@ -271,7 +263,7 @@ function LocalServices({
     <section aria-labelledby="services-heading" className="services">
       <div className="section-heading">
         <h2 id="services-heading">Локальные сервисы</h2>
-        <button
+        <ActionButton
           className="button button--secondary"
           type="button"
           onClick={refresh}
@@ -279,7 +271,7 @@ function LocalServices({
         >
           <Icon name="refresh" size={17} />
           <span>Обновить</span>
-        </button>
+        </ActionButton>
       </div>
       <div aria-live="polite" aria-busy={connection.phase === "loading"}>
         <div className="status-grid">
@@ -291,7 +283,7 @@ function LocalServices({
                 </span>
                 <h3>{title}</h3>
                 <p>{detail}</p>
-                <Badge tone={tone}>{label}</Badge>
+                <StatusBadge tone={tone}>{label}</StatusBadge>
               </div>
             ),
           )}
@@ -389,16 +381,41 @@ function DiagnosticDetails({ connection }: { connection: Connection }) {
   );
 }
 
-function StatusPage({ page }: { page: "overview" | "settings" }) {
+function SettingsPage() {
   const status = useConnection();
   return (
     <div className="data-stack">
       <LocalServices {...status} />
-      {page === "settings" ? (
-        <DiagnosticDetails connection={status.connection} />
-      ) : (
-        <OverviewDatasets />
-      )}
+      <DiagnosticDetails connection={status.connection} />
+    </div>
+  );
+}
+
+function OverviewPage() {
+  return (
+    <div className="data-stack">
+      <OverviewDatasets />
+      <section className="data-stack" aria-labelledby="overview-work-heading">
+        <h2 id="overview-work-heading">Работа с недвижимостью</h2>
+        <div className="task-grid">
+          <a className="task-link" href={routes.sources}>
+            <strong>Загрузить данные</strong>
+            <span>Проверить источник и сопоставить поля CSV</span>
+          </a>
+          <a className="task-link" href={routes.listings}>
+            <strong>Открыть реестр</strong>
+            <span>Изучить характеристики, историю и источники записи</span>
+          </a>
+          <a className="task-link" href={routes.monitoring}>
+            <strong>Посмотреть динамику</strong>
+            <span>Сравнить наблюдения и цены предложения</span>
+          </a>
+          <a className="task-link" href={routes.reports}>
+            <strong>Открыть отчёты</strong>
+            <span>Просмотреть версии, ограничения и выгрузки</span>
+          </a>
+        </div>
+      </section>
     </div>
   );
 }
@@ -418,9 +435,8 @@ export default function App() {
       title={current?.title ?? "Страница не найдена"}
       intro={current?.intro}
     >
-      {(page === "overview" || page === "settings") && (
-        <StatusPage page={page} />
-      )}
+      {page === "overview" && <OverviewPage />}
+      {page === "settings" && <SettingsPage />}
       {page === "sources" && <ImportPage />}
       {page === "math" && (
         <Suspense

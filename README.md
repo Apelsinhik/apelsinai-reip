@@ -216,3 +216,9 @@ The same React/Vite application ships an independent neutral public build and an
 - [Native Brand integration](docs/07_release/Native-Brand-Integration-Report.md)
 - [Public and Native build instructions](docs/03_architecture/Public-Private-Build-Architecture.md)
 - [Visual regression and visual acceptance](docs/06_testing/Phase-10-Visual-Regression-Report.md)
+
+## Brownfield component and analytics integration
+
+PHASE 10.5–10.6 integrates locally authorized Native UI components, analytical themes for ECharts and MapLibre, and the `reip-native-2` print presentation. Executive, Full and Custom passports refer to the same saved version and checksum. The public edition builds independently. The local profile remains BM-01 Level 2 pending owner visual acceptance and the full brand and accessibility audits.
+
+[Integration matrix](docs/03_architecture/Component-Integration-Matrix.md) · [Acceptance plan](docs/07_release/Phase-10.7-10.9-Acceptance-Plan.md)

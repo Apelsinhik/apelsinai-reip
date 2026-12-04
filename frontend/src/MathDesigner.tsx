@@ -1,3 +1,4 @@
+import { ActionButton } from "./component-ui";
 import { useState, type ReactNode } from "react";
 import { DataTable, Panel } from "./data-ui";
 import {
@@ -123,7 +124,7 @@ function Factors({
   return (
     <>
       <div className="form-actions">
-        <button
+        <ActionButton
           className="button button--secondary"
           disabled={!options.length || Object.keys(factors).length >= 12}
           onClick={() => {
@@ -158,7 +159,7 @@ function Factors({
           }}
         >
           Добавить фактор
-        </button>
+        </ActionButton>
       </div>
       {Object.entries(factors).map(([key, row]) => (
         <fieldset key={key} className="math-factor">
@@ -304,7 +305,7 @@ function Factors({
               />{" "}
               Включить фактор
             </label>
-            <button
+            <ActionButton
               className="button button--secondary"
               onClick={() =>
                 onChange(
@@ -315,7 +316,7 @@ function Factors({
               }
             >
               Удалить фактор
-            </button>
+            </ActionButton>
           </div>
         </fieldset>
       ))}
@@ -569,7 +570,7 @@ export default function MathDesigner({
           </Field>
         </details>
         <div className="form-actions">
-          <button
+          <ActionButton
             className="button button--secondary"
             disabled={busy || !draft.name}
             onClick={() =>
@@ -581,7 +582,7 @@ export default function MathDesigner({
             }
           >
             Проверить модель
-          </button>
+          </ActionButton>
           <label className="checkbox-field">
             <input
               type="checkbox"
@@ -590,7 +591,7 @@ export default function MathDesigner({
             />{" "}
             Черновик
           </label>
-          <button
+          <ActionButton
             className="button button--primary"
             disabled={busy || !draft.name}
             onClick={() =>
@@ -606,7 +607,7 @@ export default function MathDesigner({
             }
           >
             {edit ? "Сохранить новую версию" : "Сохранить модель"}
-          </button>
+          </ActionButton>
         </div>
       </Panel>
       {preview && (

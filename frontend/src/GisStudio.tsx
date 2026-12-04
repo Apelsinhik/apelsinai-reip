@@ -1,3 +1,5 @@
+import { analyticalColors, useVisualTheme } from "./analytic-theme";
+import { ActionButton } from "./component-ui";
 import {
   useCallback,
   useEffect,
@@ -14,12 +16,13 @@ import {
   NavigationControl,
   AttributionControl,
   Popup,
+  type ExpressionSpecification,
 } from "maplibre-gl";
 import type { FeatureCollection, Geometry } from "geojson";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { RecordAI } from "./AIEnrichment";
 import CadastralStudio from "./CadastralStudio";
-import { mapStyle, type Basemap } from "./Basemap";
+import { applyBasemapTheme, mapStyle, type Basemap } from "./Basemap";
 import HeatmapStudio from "./HeatmapStudio";
 import SpatialStudio, { type Point } from "./SpatialStudio";
 import { DataView, ErrorNotice, InfoList, Panel, useApi } from "./data-ui";
@@ -50,6 +53,8 @@ type Props = {
   geometry_version: number;
   geometry_area_m2?: number | null;
   metric_color?: string;
+  metric_status?: string;
+  is_selected?: boolean;
   cell_id?: string;
 };
 type Collection = FeatureCollection<Geometry, Props>;
@@ -100,12 +105,53 @@ const layerCategories = {
   cadastral: "Кадастровый слой",
 };
 const empty: Collection = { type: "FeatureCollection", features: [] };
-const colors = {
-  apartment: "#2671a2",
-  residential_house: "#aa4318",
-  land_parcel: "#327252",
-  unknown: "#61666d",
+const propertySeries = {
+  apartment: 1,
+  residential_house: 4,
+  land_parcel: 2,
+  unknown: 0,
 };
+const propertyRadius = {
+  apartment: 8,
+  residential_house: 10,
+  land_parcel: 6,
+  unknown: 5,
+};
+
+function observationPaint(): {
+  colors: ExpressionSpecification;
+  radii: ExpressionSpecification;
+} {
+  const theme = analyticalColors();
+  function color(key: PropertyType) {
+    return theme.categorical[propertySeries[key] - 1] ?? theme.axis;
+  }
+  return {
+    colors: [
+      "match",
+      ["get", "property_type"],
+      "apartment",
+      color("apartment"),
+      "residential_house",
+      color("residential_house"),
+      "land_parcel",
+      color("land_parcel"),
+      color("unknown"),
+    ],
+    radii: [
+      "match",
+      ["get", "property_type"],
+      "apartment",
+      propertyRadius.apartment,
+      "residential_house",
+      propertyRadius.residential_house,
+      "land_parcel",
+      propertyRadius.land_parcel,
+      propertyRadius.unknown,
+    ],
+  };
+}
+
 const accuracyLabel = (value: string) =>
   value === "unspecified" ? "Не указана" : value;
 const title = (props: Props) =>
@@ -171,6 +217,7 @@ function MapCanvas({
   const coordinate = useRef(onCoordinate);
   coordinate.current = onCoordinate;
   const activeOverlays = useRef<string[]>([]);
+  const theme = useVisualTheme();
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -263,6 +310,8 @@ function MapCanvas({
         clusterRadius: 42,
         clusterMaxZoom: 15,
       });
+      const colors = analyticalColors();
+      const markers = observationPaint();
       map.addLayer({
         id: "clusters",
         type: "circle",
@@ -270,7 +319,7 @@ function MapCanvas({
         filter: ["has", "point_count"],
         paint: {
           "circle-radius": 18,
-          "circle-color": "#344d44",
+          "circle-color": colors.comparison,
           "circle-opacity": 0.35,
         },
       });
@@ -280,20 +329,22 @@ function MapCanvas({
         source: "offers",
         filter: ["!", ["has", "point_count"]],
         paint: {
-          "circle-radius": 8,
-          "circle-color": [
-            "match",
-            ["get", "property_type"],
-            "apartment",
-            colors.apartment,
-            "residential_house",
-            colors.residential_house,
-            "land_parcel",
-            colors.land_parcel,
-            colors.unknown,
-          ],
-          "circle-stroke-color": "#fff",
+          "circle-radius": markers.radii,
+          "circle-color": markers.colors,
+          "circle-stroke-color": colors.surface,
           "circle-stroke-width": 2,
+        },
+      });
+      map.addLayer({
+        id: "selected-observation",
+        type: "circle",
+        source: "offers",
+        filter: ["==", ["get", "source_row"], -1],
+        paint: {
+          "circle-radius": 14,
+          "circle-opacity": 0,
+          "circle-stroke-color": colors.selected,
+          "circle-stroke-width": 3,
         },
       });
       const interactiveLayers = () => [
@@ -322,6 +373,11 @@ function MapCanvas({
         if (!feature?.properties) return;
         const props = feature.properties as Props;
         onSelect(props);
+        map.setFilter("selected-observation", [
+          "==",
+          ["get", "source_row"],
+          props.source_row ?? -1,
+        ]);
         const wrapper = document.createElement("div");
         wrapper.textContent = props.cell_id
           ? title(props)
@@ -364,6 +420,7 @@ function MapCanvas({
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
+    const colors = analyticalColors();
     const next = overlay.map((layer) => "local-" + layer.id);
     for (const id of activeOverlays.current) {
       if (next.includes(id)) continue;
@@ -385,7 +442,11 @@ function MapCanvas({
             source: id,
             filter: ["==", ["geometry-type"], "Polygon"],
             paint: {
-              "fill-color": ["coalesce", ["get", "metric_color"], "#60827a"],
+              "fill-color": [
+                "coalesce",
+                ["get", "metric_color"],
+                colors.positive,
+              ],
               "fill-opacity": 0.45,
             },
           },
@@ -401,7 +462,7 @@ function MapCanvas({
               ["geometry-type"],
               ["literal", ["Polygon", "LineString"]],
             ],
-            paint: { "line-color": "#4d675d", "line-width": 2 },
+            paint: { "line-color": colors.outline, "line-width": 2 },
           },
           "clusters",
         );
@@ -413,14 +474,41 @@ function MapCanvas({
             filter: ["==", ["geometry-type"], "Point"],
             paint: {
               "circle-radius": 5,
-              "circle-color": "#755a8f",
-              "circle-stroke-color": "#fff",
+              "circle-color": colors.selected,
+              "circle-stroke-color": colors.surface,
               "circle-stroke-width": 2,
             },
           },
           "clusters",
         );
       }
+      map.setPaintProperty(id + "-fill", "fill-color", [
+        "coalesce",
+        ["get", "metric_color"],
+        colors.positive,
+      ]);
+      map.setPaintProperty(id + "-line", "line-color", [
+        "case",
+        ["==", ["get", "is_selected"], true],
+        colors.selected,
+        ["==", ["get", "metric_status"], "insufficient"],
+        colors.missingInk,
+        colors.outline,
+      ]);
+      map.setPaintProperty(id + "-line", "line-width", [
+        "case",
+        ["==", ["get", "is_selected"], true],
+        4,
+        ["==", ["get", "metric_status"], "insufficient"],
+        2.5,
+        1.5,
+      ]);
+      map.setPaintProperty(id + "-point", "circle-color", colors.selected);
+      map.setPaintProperty(
+        id + "-point",
+        "circle-stroke-color",
+        colors.surface,
+      );
       const alpha = layer.opacity;
       map.setPaintProperty(id + "-fill", "fill-opacity", alpha * 0.6);
       map.setPaintProperty(id + "-line", "line-opacity", alpha);
@@ -434,7 +522,26 @@ function MapCanvas({
       initialFit.current = true;
       fit(map, overlay[0].shapes);
     }
-  }, [ready, overlay]);
+  }, [ready, overlay, theme]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map?.getLayer("observations")) return;
+    const colors = analyticalColors();
+    applyBasemapTheme(map, basemap);
+    map.setPaintProperty("clusters", "circle-color", colors.comparison);
+    map.setPaintProperty(
+      "observations",
+      "circle-color",
+      observationPaint().colors,
+    );
+    map.setPaintProperty("observations", "circle-stroke-color", colors.surface);
+    map.setPaintProperty(
+      "selected-observation",
+      "circle-stroke-color",
+      colors.selected,
+    );
+  }, [ready, theme, basemap]);
 
   useEffect(() => {
     if (ready && fitLayer) {
@@ -452,7 +559,7 @@ function MapCanvas({
   return (
     <>
       <div className="gis-toolbar">
-        <button
+        <ActionButton
           type="button"
           className="button button--secondary"
           disabled={
@@ -472,8 +579,8 @@ function MapCanvas({
           }}
         >
           Вместить объекты
-        </button>
-        <button
+        </ActionButton>
+        <ActionButton
           type="button"
           className="button button--secondary"
           disabled={!ready}
@@ -483,7 +590,7 @@ function MapCanvas({
           }}
         >
           Сбросить область
-        </button>
+        </ActionButton>
         <span>
           {basemap
             ? basemap.name +
@@ -739,13 +846,13 @@ function LayerImport({
             : "Подтверждаю документированный допуск к локальному использованию"}
         </label>
         <div>
-          <button
+          <ActionButton
             type="submit"
             className="button button--primary"
             disabled={busy}
           >
             {busy ? "Проверяем геометрию…" : "Импортировать слой"}
-          </button>
+          </ActionButton>
         </div>
         {error instanceof SyntaxError ? (
           <p className="notice notice--error">
@@ -1028,30 +1135,30 @@ export default function GisStudio({
   return (
     <div className="data-stack">
       <div className="gis-toolbar">
-        <button
+        <ActionButton
           type="button"
           className="button button--secondary"
           aria-pressed={mode === "map"}
           onClick={() => setMode("map")}
         >
           Карта и слои
-        </button>
-        <button
+        </ActionButton>
+        <ActionButton
           type="button"
           className="button button--secondary"
           aria-pressed={mode === "heat"}
           onClick={() => setMode("heat")}
         >
           Heatmap Studio
-        </button>
-        <button
+        </ActionButton>
+        <ActionButton
           type="button"
           className="button button--secondary"
           aria-pressed={mode === "spatial"}
           onClick={() => setMode("spatial")}
         >
           Пространственный анализ
-        </button>
+        </ActionButton>
       </div>
       {maps.length > 0 && (
         <div className="gis-toolbar">
@@ -1183,9 +1290,9 @@ export default function GisStudio({
                 ))}
               </div>
               <div>
-                <button className="button button--primary" type="submit">
+                <ActionButton className="button button--primary" type="submit">
                   Применить фильтры
-                </button>
+                </ActionButton>
               </div>
             </form>
           </Panel>
@@ -1222,11 +1329,26 @@ export default function GisStudio({
             <ul className="gis-legend" aria-label="Легенда карты">
               {Object.entries(propertyLabels).map(([key, label]) => (
                 <li key={key}>
-                  <span style={{ background: colors[key as PropertyType] }} />
+                  <span
+                    className="legend-swatch"
+                    style={{
+                      background:
+                        propertySeries[key as PropertyType] === 0
+                          ? "var(--viz-axis)"
+                          : "var(--viz-category-" +
+                            propertySeries[key as PropertyType] +
+                            ")",
+                      width: propertyRadius[key as PropertyType] * 2,
+                      height: propertyRadius[key as PropertyType] * 2,
+                    }}
+                  />
                   {label}
                 </li>
               ))}
-              <li>Число в кластере показывает объявления.</li>
+              <li>
+                Число в кластере показывает объявления. Контур выделяет
+                выбранную запись.
+              </li>
             </ul>
             {response && (
               <details className="expand">
@@ -1314,7 +1436,7 @@ export default function GisStudio({
                               {layer.object_count} объектов
                             </p>
                             <div className="gis-toolbar">
-                              <button
+                              <ActionButton
                                 className="button button--secondary"
                                 type="button"
                                 disabled={!layer.bounds}
@@ -1324,7 +1446,7 @@ export default function GisStudio({
                                 }
                               >
                                 К границам слоя
-                              </button>
+                              </ActionButton>
                               {admitted && index >= 0 && (
                                 <>
                                   <label>
@@ -1343,22 +1465,22 @@ export default function GisStudio({
                                       }
                                     />
                                   </label>
-                                  <button
+                                  <ActionButton
                                     className="button button--secondary"
                                     type="button"
                                     disabled={index === allowed.length - 1}
                                     onClick={() => moveLayer(layer.id, 1)}
                                   >
                                     Выше
-                                  </button>
-                                  <button
+                                  </ActionButton>
+                                  <ActionButton
                                     className="button button--secondary"
                                     type="button"
                                     disabled={index === 0}
                                     onClick={() => moveLayer(layer.id, -1)}
                                   >
                                     Ниже
-                                  </button>
+                                  </ActionButton>
                                 </>
                               )}
                             </div>
@@ -1405,13 +1527,13 @@ export default function GisStudio({
                                 ]}
                               />
                               {admitted && (
-                                <button
+                                <ActionButton
                                   type="button"
                                   className="button button--secondary"
                                   onClick={() => void revokeLayer(layer)}
                                 >
                                   Отозвать допуск
-                                </button>
+                                </ActionButton>
                               )}
                             </details>
                           </div>

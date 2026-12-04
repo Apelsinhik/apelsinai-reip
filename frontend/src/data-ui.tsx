@@ -1,3 +1,4 @@
+import { ActionButton, BusyNotice } from "./component-ui";
 import { useEffect, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
 import { ApiError, number } from "./research";
@@ -159,13 +160,13 @@ export function ErrorNotice({
         )}
       </div>
       {retry && (
-        <button
+        <ActionButton
           className="button button--secondary"
           type="button"
           onClick={retry}
         >
           Повторить запрос
-        </button>
+        </ActionButton>
       )}
     </div>
   );
@@ -179,11 +180,7 @@ export function DataView<T>({
   children: (data: T) => ReactNode;
 }) {
   if (result.state.phase === "loading") {
-    return (
-      <p className="notice" role="status">
-        Загружаем данные…
-      </p>
-    );
+    return <BusyNotice label="Загружаем данные" />;
   }
   if (result.state.phase === "error") {
     return <ErrorNotice error={result.state.error} retry={result.retry} />;

@@ -1,3 +1,4 @@
+import { themedChart, useVisualTheme } from "./analytic-theme";
 import { useEffect, useRef } from "react";
 import { BarChart, LineChart } from "echarts/charts";
 import {
@@ -25,23 +26,24 @@ export function MathChart({
   options: EChartsCoreOption;
 }) {
   const element = useRef<HTMLDivElement>(null);
+  const theme = useVisualTheme();
   useEffect(() => {
     if (!element.current) return;
     const chart = init(element.current);
-    chart.setOption({
-      animation: false,
-      color: ["#a2481b", "#176287", "#52764d", "#7a5c91"],
-      tooltip: { trigger: "axis", renderMode: "richText" },
-      grid: { left: 75, top: 42, right: 32, bottom: 58 },
-      ...options,
-    });
+    chart.setOption(
+      themedChart({
+        tooltip: { trigger: "axis", renderMode: "richText" },
+        grid: { left: 75, top: 42, right: 32, bottom: 58 },
+        ...options,
+      }),
+    );
     const observer = new ResizeObserver(() => chart.resize());
     observer.observe(element.current);
     return () => {
       observer.disconnect();
       chart.dispose();
     };
-  }, [options]);
+  }, [options, theme]);
   return (
     <div
       className="chart studio-plot"

@@ -1,3 +1,4 @@
+import { ActionButton, EmptyNotice } from "./component-ui";
 import { useCallback, useState, type FormEvent } from "react";
 import { DataView, ErrorNotice, Panel, useApi } from "./data-ui";
 import { PropertyFilter } from "./property-ui";
@@ -157,7 +158,7 @@ export default function SemanticSearch({ version }: { version: string }) {
                 {plannedIndex[entry.status]} · {entry.records} из {entry.limit}{" "}
                 возможных записей
               </p>
-              <button
+              <ActionButton
                 type="button"
                 className="button button--secondary"
                 disabled={Boolean(busy)}
@@ -166,7 +167,7 @@ export default function SemanticSearch({ version }: { version: string }) {
                 {entry.status === "ready"
                   ? "Обновить индекс"
                   : "Построить индекс"}
-              </button>
+              </ActionButton>
             </>
           )}
         </DataView>
@@ -301,12 +302,12 @@ export default function SemanticSearch({ version }: { version: string }) {
                 )}
               </fieldset>
               <div>
-                <button
+                <ActionButton
                   className="button button--primary"
                   disabled={Boolean(busy) || entry.status !== "ready"}
                 >
                   {mode === "search" ? "Найти" : "Найти похожие"}
-                </button>
+                </ActionButton>
               </div>
             </form>
           )}
@@ -322,8 +323,8 @@ export default function SemanticSearch({ version }: { version: string }) {
         <Panel title="Результаты поиска">
           <p className="panel-description">
             Косинусное сходство ранжирует близость текстов от −1 до 1. Фильтры
-            проверяются по полям набора. Идентичность объектов требует отдельной
-            проверки.
+            проверяются по полям набора. Оценка сходства не является
+            вероятностью идентичности объекта.
           </p>
           <p role="status">
             Показано {result.items.length} из {result.eligible} ·{" "}
@@ -335,7 +336,7 @@ export default function SemanticSearch({ version }: { version: string }) {
             </p>
           )}
           {!result.items.length && (
-            <p className="notice">По заданным условиям записи не найдены.</p>
+            <EmptyNotice title="По заданным условиям записи не найдены." />
           )}
           <div className="data-stack">
             {result.items.map((item) => (

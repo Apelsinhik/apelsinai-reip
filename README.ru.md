@@ -94,3 +94,9 @@ GIS Studio управляет локальными GeoJSON-слоями, пок�
 - [Отчёт о реализации Native](docs/07_release/Native-Brand-Integration-Report.md)
 - [Публичная и локальная сборки](docs/03_architecture/Public-Private-Build-Architecture.md)
 - [Визуальная регрессия и ручная приёмка](docs/06_testing/Phase-10-Visual-Regression-Report.md)
+
+## Интеграция компонентов и аналитических представлений
+
+PHASE 10.5–10.6 подключает разрешённые Native-компоненты, тему ECharts и MapLibre и шаблон печати `reip-native-2`. Краткий, полный и пользовательский паспорта ссылаются на одну сохранённую версию и её SHA-256. Публичное издание собирается самостоятельно. Локальный профиль остаётся BM-01 Level 2 до ручной приёмки и полного аудита.
+
+[Матрица интеграции](docs/03_architecture/Component-Integration-Matrix.md) · [План приёмки](docs/07_release/Phase-10.7-10.9-Acceptance-Plan.md)

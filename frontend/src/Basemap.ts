@@ -1,7 +1,9 @@
+import { analyticalColors } from "./analytic-theme";
 import {
   addProtocol,
   setWorkerUrl,
   type StyleSpecification,
+  type Map as LibreMap,
 } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { Protocol } from "pmtiles";
@@ -23,18 +25,35 @@ export type Basemap = {
   sprites: boolean;
 };
 
-const canvas = {
-  id: "paper",
-  type: "background",
-  paint: { "background-color": "#ebece4" },
-} as const;
-const textPaint = {
-  "text-color": "#34434a",
-  "text-halo-color": "#fffde8",
-  "text-halo-width": 1.3,
-};
+function tint(background: string, foreground: string, weight: number) {
+  const rgb = (value: string) => {
+    const hex = value.slice(1);
+    return [0, 1, 2].map((i) =>
+      parseInt(
+        hex.length === 3 ? hex[i]!.repeat(2) : hex.slice(i * 2, i * 2 + 2),
+        16,
+      ),
+    );
+  };
+  const base = rgb(background);
+  const mixed = rgb(foreground).map((value, i) =>
+    Math.round(base[i]! * (1 - weight) + value * weight),
+  );
+  return "rgb(" + mixed.join(",") + ")";
+}
 
 export function mapStyle(map?: Basemap): StyleSpecification {
+  const theme = analyticalColors();
+  const canvas = {
+    id: "paper",
+    type: "background",
+    paint: { "background-color": theme.canvas },
+  } as const;
+  const textPaint = {
+    "text-color": theme.legend,
+    "text-halo-color": theme.canvas,
+    "text-halo-width": 1.3,
+  };
   if (!map) return { version: 8, sources: {}, layers: [canvas] };
   const path =
     window.location.origin +
@@ -59,14 +78,17 @@ export function mapStyle(map?: Basemap): StyleSpecification {
         type: "fill",
         source: "osm",
         "source-layer": "landcover",
-        paint: { "fill-color": "#d6e3c9" },
+        paint: { "fill-color": tint(theme.canvas, theme.positive, 0.18) },
       },
       {
         id: "osm-land",
         type: "fill",
         source: "osm",
         "source-layer": "landuse",
-        paint: { "fill-color": "#d5e3c8", "fill-opacity": 0.8 },
+        paint: {
+          "fill-color": tint(theme.canvas, theme.positive, 0.22),
+          "fill-opacity": 0.8,
+        },
       },
       {
         id: "osm-water",
@@ -74,7 +96,7 @@ export function mapStyle(map?: Basemap): StyleSpecification {
         source: "osm",
         "source-layer": "water",
         filter: ["==", ["geometry-type"], "Polygon"],
-        paint: { "fill-color": "#a8cddd" },
+        paint: { "fill-color": tint(theme.canvas, theme.comparison, 0.42) },
       },
       {
         id: "osm-water-lines",
@@ -82,7 +104,10 @@ export function mapStyle(map?: Basemap): StyleSpecification {
         source: "osm",
         "source-layer": "water",
         filter: ["==", ["geometry-type"], "LineString"],
-        paint: { "line-color": "#a8cddd", "line-width": 1 },
+        paint: {
+          "line-color": tint(theme.canvas, theme.comparison, 0.42),
+          "line-width": 1,
+        },
       },
       {
         id: "osm-buildings",
@@ -90,7 +115,7 @@ export function mapStyle(map?: Basemap): StyleSpecification {
         source: "osm",
         "source-layer": "buildings",
         minzoom: 13,
-        paint: { "fill-color": "#d2c5b2", "fill-outline-color": "#c4b6a1" },
+        paint: { "fill-color": theme.raised, "fill-outline-color": theme.grid },
       },
       {
         id: "osm-roads-edge",
@@ -99,7 +124,7 @@ export function mapStyle(map?: Basemap): StyleSpecification {
         "source-layer": "roads",
         minzoom: 10,
         paint: {
-          "line-color": "#cec8b9",
+          "line-color": theme.grid,
           "line-width": [
             "interpolate",
             ["linear"],
@@ -120,7 +145,7 @@ export function mapStyle(map?: Basemap): StyleSpecification {
         "source-layer": "roads",
         minzoom: 10,
         paint: {
-          "line-color": "#fffdf6",
+          "line-color": tint(theme.surface, theme.axis, 0.12),
           "line-width": [
             "interpolate",
             ["linear"],
@@ -167,4 +192,18 @@ export function mapStyle(map?: Basemap): StyleSpecification {
   };
   if (map.sprites) style.sprite = path + "/sprites/light";
   return style;
+}
+
+export function applyBasemapTheme(view: LibreMap, basemap?: Basemap) {
+  for (const layer of mapStyle(basemap).layers) {
+    if ("paint" in layer && layer.paint && view.getLayer(layer.id)) {
+      for (const [name, value] of Object.entries(layer.paint)) {
+        view.setPaintProperty(
+          layer.id,
+          name as Parameters<LibreMap["setPaintProperty"]>[1],
+          value,
+        );
+      }
+    }
+  }
 }

@@ -1,3 +1,4 @@
+import { ActionButton } from "./component-ui";
 import { useCallback, useState } from "react";
 import { RecordAI } from "./AIEnrichment";
 import { DataTable, DataView, InfoList, Panel, useApi } from "./data-ui";
@@ -56,13 +57,13 @@ function RecordDetail({
     <Panel
       title={`Строка источника № ${number.format(row)}`}
       action={
-        <button
+        <ActionButton
           className="button button--secondary"
           type="button"
           onClick={close}
         >
           Закрыть
-        </button>
+        </ActionButton>
       }
     >
       <DataView result={result}>
@@ -496,7 +497,7 @@ export default function Registry({ version }: { version: string }) {
                     {number.format(total)}
                   </p>
                   <div>
-                    <button
+                    <ActionButton
                       className="button button--secondary"
                       type="button"
                       disabled={page === 1}
@@ -506,8 +507,8 @@ export default function Registry({ version }: { version: string }) {
                       }}
                     >
                       Назад
-                    </button>
-                    <button
+                    </ActionButton>
+                    <ActionButton
                       className="button button--secondary"
                       type="button"
                       disabled={page * pageSize >= total}
@@ -517,7 +518,7 @@ export default function Registry({ version }: { version: string }) {
                       }}
                     >
                       Вперёд
-                    </button>
+                    </ActionButton>
                   </div>
                 </div>
               </>
