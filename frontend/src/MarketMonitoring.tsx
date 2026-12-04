@@ -245,19 +245,19 @@ function Charts({ data, currency }: { data: Series; currency: string }) {
       >
         {data.items.map((row) => (
           <tr key={row.period}>
-            <td>{row.period}</td>
-            <td>{row.observations}</td>
-            <td>{row.listings}</td>
-            <td>{row.observed_again}</td>
-            <td>{row.price_changed}</td>
-            <td>{row.price.valid}</td>
-            <td>{number(row.price.mean)}</td>
-            <td>{number(row.price.median)}</td>
-            <td>
+            <th scope="row">{row.period}</th>
+            <td className="numeric">{row.observations}</td>
+            <td className="numeric">{row.listings}</td>
+            <td className="numeric">{row.observed_again}</td>
+            <td className="numeric">{row.price_changed}</td>
+            <td className="numeric">{row.price.valid}</td>
+            <td className="numeric">{number(row.price.mean)}</td>
+            <td className="numeric">{number(row.price.median)}</td>
+            <td className="numeric">
               {number(row.price.q1)} – {number(row.price.q3)}
             </td>
-            <td>{number(row.unit_price.median)}</td>
-            <td>{number(row.index?.value ?? null)}</td>
+            <td className="numeric">{number(row.unit_price.median)}</td>
+            <td className="numeric">{number(row.index?.value ?? null)}</td>
             <td>
               {row.complete ? "Полный по паспорту" : "Неполный или неизвестен"}
             </td>

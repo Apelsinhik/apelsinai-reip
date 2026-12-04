@@ -92,6 +92,9 @@ test("keeps chart data and current series when changing theme", async ({
     name: "Результаты расчёта по периодам",
   });
   await expect(table).toContainText(/6\s900\s000/);
+  await expect(
+    table.getByRole("cell", { name: /6\s900\s000/ }).first(),
+  ).toHaveCSS("white-space", "nowrap");
   const before = await table.innerText();
   await expect(
     page
