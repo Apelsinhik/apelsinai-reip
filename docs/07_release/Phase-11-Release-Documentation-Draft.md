@@ -35,3 +35,9 @@ Native — Kit 1.0.0-rc.1, UI 0.4.0-rc.1, токены 0.3.0, локальный
 ## Acceptance Matrix и Release Readiness Report
 
 [RTM](../02_requirements/RTM.md) · [Системный отчёт](../06_testing/Phase-11-System-Testing-Report.md) · [Brand Acceptance](Phase-11-Owner-Brand-Acceptance-Package.md) · [Ручная UAT](Phase-11-Manual-UAT-Protocol.md) · [Решение о готовности](Phase-11-Release-Readiness-Matrix.md)
+
+## Итоговый проект PHASE 11H
+
+Состав Demo и ограничения, в том числе действующие границы AI, GIS, исторических данных и прав, собраны в [Final Demo Release Scope](Final-Demo-Release-Scope.md). Состав публичного и локального комплектов указан в [манифесте прав](Final-Release-Asset-Manifest.md). Кандидат поддерживает ввод произвольного полигона с клавиатуры. Решение по его переключению принимается после регрессии и устранения блокеров.
+
+Перед Demo требуется завершить RISK-23 и обновление PostgreSQL с проверкой PostGIS. Второй физический носитель требует допуска. Для ассистивных сценариев и PDF/UA сохраняются открытые критерии. [Инженерное заключение](../06_testing/Phase-11H-Blocker-Closure-Report.md)

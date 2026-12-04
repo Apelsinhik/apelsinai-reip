@@ -1,5 +1,11 @@
 import { ActionButton } from "./component-ui";
-import { useCallback, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useId,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import type { Geometry, FeatureCollection } from "geojson";
 import { DataView, ErrorNotice, InfoList, Panel, useApi } from "./data-ui";
 import { number, propertyLabels, request, type PropertyType } from "./research";
@@ -124,6 +130,27 @@ const initialMap: FeatureCollection<Geometry, Shape> = {
   features: [],
 };
 
+function readPolygon(text: string): Point[] | undefined {
+  const vertices: Point[] = [];
+  for (const line of text.trim().split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const [longitudeText = "", latitudeText = "", ...extra] = line.split(",");
+    const decimal = /^[+-]?\d+(?:\.\d+)?$/;
+    if (
+      extra.length ||
+      !decimal.test(longitudeText.trim()) ||
+      !decimal.test(latitudeText.trim())
+    ) {
+      return undefined;
+    }
+    const longitude = Number(longitudeText);
+    const latitude = Number(latitudeText);
+    if (Math.abs(longitude) > 180 || Math.abs(latitude) > 90) return undefined;
+    vertices.push([longitude, latitude]);
+  }
+  return vertices.length >= 3 && vertices.length <= 999 ? vertices : undefined;
+}
+
 function save(name: string, data: unknown) {
   const ref = URL.createObjectURL(
     new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
@@ -152,6 +179,10 @@ export default function SpatialStudio({
   const [radius, setRadius] = useState(1000);
   const [anchorRow, setAnchorRow] = useState("");
   const [points, setPoints] = useState<Point[]>([]);
+  const [polygonText, setPolygonText] = useState("");
+  const [invalidPolygon, setInvalidPolygon] = useState(false);
+  const polygonHint = useId();
+  const statusId = useId();
   const [layers, setLayers] = useState<string[]>([]);
   const [admin, setAdmin] = useState("");
   const [adminOrdinal, setAdminOrdinal] = useState("");
@@ -197,7 +228,7 @@ export default function SpatialStudio({
       const rounded: Point = point.map((x) => Number(x.toFixed(7))) as Point;
       setPoints((current) =>
         mode === "polygon"
-          ? [...current.slice(0, 999), rounded]
+          ? [...current.slice(0, 998), rounded]
           : mode === "rectangle" && current.length === 1
             ? [...current, rounded]
             : [rounded],
@@ -209,6 +240,8 @@ export default function SpatialStudio({
   function setChoice(next: Choice) {
     setMode(next);
     setPoints([]);
+    setPolygonText("");
+    setInvalidPolygon(false);
     setResult(undefined);
     setRun(undefined);
     setDraft("");
@@ -280,11 +313,20 @@ export default function SpatialStudio({
       args = { ...args, bbox };
     }
     if (mode === "polygon") {
-      if (points.length < 3) {
+      const typed = polygonText.trim();
+      const vertices = typed ? readPolygon(typed) : points;
+      if (!vertices) {
+        setInvalidPolygon(true);
+        setDraft(
+          "Введите от 3 до 999 вершин. Укажите долготу и широту через запятую.",
+        );
+        return;
+      }
+      if (vertices.length < 3) {
         setDraft("Отметьте минимум три вершины полигона.");
         return;
       }
-      args = { ...args, rings: [[...points, points[0]]] };
+      args = { ...args, rings: [[...vertices, vertices[0]]] };
     }
     if (mode === "circle") {
       if (!anchorRow && !points.length) {
@@ -440,6 +482,34 @@ export default function SpatialStudio({
             </>
           )}
         </div>
+        {mode === "polygon" && (
+          <label className="field">
+            <span id={polygonHint + "-label"}>Координаты вершин полигона</span>
+            <textarea
+              rows={4}
+              maxLength={40000}
+              value={polygonText}
+              aria-labelledby={polygonHint + "-label"}
+              aria-describedby={
+                invalidPolygon ? polygonHint + " " + statusId : polygonHint
+              }
+              aria-invalid={invalidPolygon}
+              onChange={(event) => {
+                setPolygonText(event.target.value);
+                setInvalidPolygon(false);
+                setDraft("");
+                setResult(undefined);
+                setRun(undefined);
+                setLast(undefined);
+              }}
+            />
+            <span id={polygonHint}>
+              Для ввода с клавиатуры укажите долготу и широту через запятую, по
+              одной вершине на строку. Используйте точку для десятичных долей.
+              Например: 30.313, 59.937.
+            </span>
+          </label>
+        )}
         {(mode === "circle" || mode === "features") && (
           <div className="gis-toolbar">
             {[250, 500, 1000, 2000].map((size) => (
@@ -495,8 +565,12 @@ export default function SpatialStudio({
             className="button button--secondary"
             onClick={() => {
               setPoints([]);
+              setPolygonText("");
+              setInvalidPolygon(false);
+              setDraft("");
               setResult(undefined);
               setRun(undefined);
+              setLast(undefined);
             }}
           >
             Очистить выделение
@@ -507,9 +581,12 @@ export default function SpatialStudio({
         <p>Отметьте два угла или используйте текущую область карты.</p>
       )}
       {mode === "polygon" && (
-        <p>Отмечайте вершины по порядку. Граница замкнётся при расчёте.</p>
+        <p>
+          Вводите или отмечайте вершины по порядку. Граница замкнётся при
+          расчёте.
+        </p>
       )}
-      <p role="status">
+      <p id={statusId} role="status">
         {draft ||
           (busy
             ? "Рассчитываем…"

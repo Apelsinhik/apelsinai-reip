@@ -150,6 +150,47 @@ test("renders real offline PMTiles and runs spatial selection and infrastructure
     page.getByRole("heading", { name: "Статистика территории" }),
   ).toBeVisible();
   await expect(page.getByText("11 / 6", { exact: true })).toBeVisible();
+  await choice.press("ArrowUp");
+  await expect(choice).toHaveValue("polygon");
+  const vertices = page.getByRole("textbox", {
+    name: "Координаты вершин полигона",
+    exact: true,
+  });
+  await expect(vertices).toHaveAccessibleDescription(/по одной вершине/);
+  const calculate = page.getByRole("button", {
+    name: "Выполнить пространственный анализ",
+  });
+  await vertices.fill("200, 59.916");
+  await calculate.press("Enter");
+  await expect(vertices).toHaveAttribute("aria-invalid", "true");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Введите от 3" }),
+  ).toBeVisible();
+  await vertices.fill(
+    "30.27, 59.916\n30.36, 59.916\n30.36, 59.965\n30.27, 59.965",
+  );
+  await expect(vertices).toHaveAttribute("aria-invalid", "false");
+  const selection = page.waitForRequest(
+    (request) =>
+      request.method() === "POST" &&
+      request.url().includes("/spatial/selection?"),
+  );
+  await calculate.press("Enter");
+  expect((await selection).postDataJSON()).toMatchObject({
+    mode: "polygon",
+    rings: [
+      [
+        [30.27, 59.916],
+        [30.36, 59.916],
+        [30.36, 59.965],
+        [30.27, 59.965],
+        [30.27, 59.916],
+      ],
+    ],
+  });
+  await expect(
+    page.getByRole("heading", { name: "Статистика территории" }),
+  ).toBeVisible();
   await choice.selectOption("features");
   await page
     .getByRole("button", { name: "Выполнить пространственный анализ" })
