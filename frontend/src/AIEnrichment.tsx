@@ -513,7 +513,7 @@ export default function AIEnrichment({ version }: { version: string }) {
     <div className="data-stack">
       <Panel
         title="Анализ описаний"
-        action={<span className="tag">Experimental</span>}
+        action={<span className="tag">Эксперимент</span>}
       >
         <DataView result={model}>
           {(info) => (
@@ -668,7 +668,7 @@ export function RecordAI({ version, row }: { version: string; row: number }) {
   const history = useApi(version + ":" + row, load);
   return (
     <details className="expand">
-      <summary>AI Enriched Attributes</summary>
+      <summary>Характеристики из описания</summary>
       <DataView result={history}>
         {({ items }) => (
           <>

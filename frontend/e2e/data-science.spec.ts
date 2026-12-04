@@ -62,7 +62,7 @@ test("creates a feature dataset and opens a persisted ML result", async ({
   await page
     .getByRole("checkbox", { name: formulaId + " v1", exact: true })
     .check();
-  await page.getByRole("button", { name: "Создать Feature Dataset" }).click();
+  await page.getByRole("button", { name: "Создать набор признаков" }).click();
   await expect(page.getByText(/SHA-256 манифеста/)).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Матрица признаков" }),

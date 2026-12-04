@@ -18,7 +18,7 @@
   --on-disabled: var(--ap-semantic-interactive-on-disabled);
   --sidebar: var(--ap-brand-ink);
   --sidebar-text: var(--ap-brand-silver);
-  --rail-muted: var(--ap-brand-light-muted);
+  --rail-muted: var(--ap-primitive-brand-light-muted);
   --rail-border: var(--ap-primitive-dark-border);
   --rail-hover: var(--ap-primitive-dark-panel);
   --rail-selected: var(--ap-primitive-dark-selected-bg);

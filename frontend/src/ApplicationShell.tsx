@@ -60,6 +60,7 @@ function Navigation({
               key={id}
               className="nav-link"
               href={href}
+              data-navigation-id={id}
               aria-current={id === current ? "page" : undefined}
               aria-label={compact ? label : undefined}
               title={compact ? label : undefined}
@@ -159,7 +160,7 @@ export function ApplicationShell({
             type="button"
             className="shell-icon mobile-toggle"
             ref={mobileToggle}
-            aria-label="Открыть навигацию"
+            aria-label="Меню, открыть навигацию"
             aria-controls="mobile-navigation"
             aria-expanded={mobileOpen}
             onClick={() => {
@@ -218,7 +219,7 @@ export function ApplicationShell({
       <dialog
         id="mobile-navigation"
         className="mobile-navigation"
-        aria-labelledby="mobile-navigation-title"
+        aria-label="Навигация по REIP"
         ref={dialog}
         onClose={() => {
           setMobileOpen(false);
@@ -227,9 +228,7 @@ export function ApplicationShell({
         }}
       >
         <div className="mobile-navigation-heading">
-          <div id="mobile-navigation-title">
-            <Identity theme="dark" />
-          </div>
+          <Identity theme="dark" />
           <button
             type="button"
             className="shell-icon"

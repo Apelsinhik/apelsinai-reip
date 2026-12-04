@@ -222,3 +222,7 @@ The same React/Vite application ships an independent neutral public build and an
 PHASE 10.5–10.6 integrates locally authorized Native UI components, analytical themes for ECharts and MapLibre, and the `reip-native-2` print presentation. Executive, Full and Custom passports refer to the same saved version and checksum. The public edition builds independently. The local profile remains BM-01 Level 2 pending owner visual acceptance and the full brand and accessibility audits.
 
 [Integration matrix](docs/03_architecture/Component-Integration-Matrix.md) · [Acceptance plan](docs/07_release/Phase-10.7-10.9-Acceptance-Plan.md)
+
+## Brand acceptance engineering evidence
+
+PHASE 10.7–10.9 adds a Public CI brand gate and a local Native gate tied to the production build. Local reip-native-3 documents keep the saved source checksum and improve technical labels. The owner package is Ready with Remarks at BM-01 Level 2. [Owner acceptance package](docs/07_release/Unified-Brand-Acceptance-Package.md)

@@ -88,3 +88,7 @@ React, TypeScript, Vite, маршруты и прикладное состоян
 ## PHASE 10.5–10.6 · Контракты представления
 
 `EditionProfile` связывает общие кнопки и состояния с Public HTML или разрешённым Native UI. `analytic-theme` применяет вычисленные CSS-роли к существующим сериям. GIS Studio меняет стиль без пересоздания карты. Печатное представление получает авторизованную сохранённую версию через прежний экспорт JSON. [Матрица](Component-Integration-Matrix.md) · [Визуализация](Analytical-Visualization-Specification.md) · [Паспорта](Passport-Presentation-Profile-Specification.md)
+
+## PHASE 10.7–10.9 · Acceptance Gates
+
+Public проверяется сканером сборки в CI. Native использует оригинальные функции Starter Kit и локальное подтверждение хэша production-артефакта. Закрытый протокол остаётся в локальных данных. Шаблон reip-native-3 добавляет навигационную структуру и управляемые переносы контрольных сумм. [Отчёт](../07_release/Final-Brand-Compliance-Report.md)

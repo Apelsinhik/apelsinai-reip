@@ -138,6 +138,15 @@ table.print-series th:first-child {
 #manifest table {
   break-inside: avoid;
 }
+code.checksum {
+  font:
+    7.5pt/1.25 var(--ap-semantic-font-code),
+    monospace;
+  overflow-wrap: normal;
+}
+.checksum > span > span {
+  white-space: nowrap;
+}
 thead {
   display: table-header-group;
 }

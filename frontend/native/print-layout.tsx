@@ -94,8 +94,90 @@ const captions: Record<string, string> = {
   datasets: "Наборы",
   gis_layers: "Слои GIS",
   limitations: "Ограничения",
+  id: "Идентификатор",
+  source_id: "Идентификатор источника",
+  source_version: "Версия источника",
+  source_content_sha256: "SHA-256 содержимого источника",
+  source_definition_id: "Идентификатор определения",
+  presentation_profile: "Профиль представления",
+  template_version: "Версия шаблона",
+  included_sections: "Включённые разделы",
+  exported_at: "Время выгрузки",
+  sha256: "Контрольная сумма SHA-256",
+  digest: "Контрольная сумма",
+  version: "Версия",
+  dataset_version_id: "Идентификатор версии набора",
+  listing_count: "Число объявлений",
+  run_id: "Идентификатор расчёта",
+  created_at: "Время создания",
+  computed_at: "Время вычисления",
+  published_at: "Время публикации",
+  retrieved_at: "Время получения",
+  imported_at: "Время импорта",
+  updated_at: "Время обновления",
+  snapshot_id: "Идентификатор снимка",
+  external_id: "Идентификатор в источнике",
+  status: "Статус",
+  description: "Описание",
+  items: "Записи",
+  parameters: "Параметры",
+  notes: "Примечания",
+  metrics: "Метрики",
+  results: "Результаты",
+  min: "Минимум",
+  max: "Максимум",
+  count: "Количество",
+  mean: "Среднее",
+  median: "Медиана",
+  valid: "Допустимо",
+  observations: "Наблюдения",
+  listings: "Объявления",
+  period: "Период",
+  price: "Цена предложения",
+  complete: "Полнота охвата",
+  category: "Категория",
+  kind: "Вид",
+  name: "Название",
+  accepted: "Принято",
+  issues: "Замечания",
+  algorithm: "Алгоритм",
+  test_metrics: "Метрики на тестовой выборке",
+  base_period: "Базовый период",
+  current_period: "Текущий период",
+  layers: "Слои",
+  saved_runs: "Сохранённые расчёты",
+  review_ids: "Идентификаторы решений",
+  spatial_runs: "Пространственные расчёты",
+  training_basis: "Основание обучения",
+  manifest: "Манифест",
+  coverage: "Охват",
+  feature_versions: "Версии признаков",
+  definition: "Определение",
+  samples: "Примеры",
+  operation: "Операция",
+  market_history: "История наблюдений",
+  proof: "Основание",
+  proof_type: "Вид основания",
 };
-const field = (key: string) => captions[key] ?? key.replaceAll("_", " ");
+const printVersion = "reip-native-3";
+const field = (key: string) => captions[key] ?? `Поле «${key}»`;
+
+function checksumText(value: string) {
+  return value.split(/\b([a-f0-9]{64})\b/gi).map((piece, index) =>
+    index % 2 === 0 ? (
+      piece
+    ) : (
+      <code key={index} className="checksum" aria-label={piece}>
+        {piece.match(/.{16}/g)?.map((group, position) => (
+          <span key={position}>
+            {position > 0 && <wbr />}
+            <span>{group}</span>
+          </span>
+        ))}
+      </code>
+    ),
+  );
+}
 
 type Atom = string | number | boolean | null;
 const isAtom = (value: PrintValue): value is Atom =>
@@ -172,7 +254,9 @@ function Fields({ data, title }: { data: PrintValue; title: string }) {
                 {segment.map((key) => {
                   const value = row[key] ?? null;
                   return (
-                    <td key={key}>{isAtom(value) ? display(value) : null}</td>
+                    <td key={key}>
+                      {isAtom(value) ? checksumText(display(value)) : null}
+                    </td>
                   );
                 })}
               </tr>
@@ -257,7 +341,7 @@ function Fields({ data, title }: { data: PrintValue; title: string }) {
           {items.map(({ name, value }, index) => (
             <tr key={index}>
               <th scope="row">{name}</th>
-              <td>{value}</td>
+              <td>{checksumText(value)}</td>
             </tr>
           ))}
         </tbody>
@@ -430,7 +514,7 @@ export function PrintLayout({
     source_definition_id: source.definition_id,
     analytical_as_of: doc.as_of,
     presentation_profile: profile,
-    template_version: "reip-native-2",
+    template_version: printVersion,
     included_sections: selected.map((part) => part.key),
     exported_at: exported,
   };
@@ -474,7 +558,7 @@ export function PrintLayout({
       data-apelsinai=""
       data-theme="light"
       data-profile="enterprise"
-      data-presentation="reip-native-2"
+      data-presentation={printVersion}
       data-print-profile={profile}
     >
       <head>
@@ -496,81 +580,90 @@ export function PrintLayout({
             сохранено {source.created_at}
           </p>
           <p className="meta">
-            Источник {source.id} · SHA-256 {source.sha256}
+            Источник {source.id} · SHA-256 {checksumText(source.sha256)}
           </p>
-          <p className="meta">Шаблон reip-native-2 · экспорт {exported}</p>
+          <p className="meta">
+            Шаблон {printVersion} · экспорт {exported}
+          </p>
         </header>
-        {doc.identity && (
-          <section id="identity">
-            <h2>Идентичность</h2>
-            <Fields data={doc.identity} title="Идентичность" />
-          </section>
-        )}
-        {optional.length > 4 && profile !== "executive" && (
-          <nav aria-label="Содержание">
-            <h2>Содержание</h2>
-            <ol>
-              {optional.map((part, index) => (
-                <li key={part.key}>
-                  <a href={"#part-" + index}>{part.title}</a>
-                </li>
-              ))}
-            </ol>
-          </nav>
-        )}
-        {optional.map((part, index) => (
-          <section key={part.key} id={"part-" + index}>
-            <h2>{part.title}</h2>
-            <p className="status">{states[part.status] ?? part.status}</p>
-            {sectionContent(part)}
-          </section>
-        ))}
-        <section id="sources">
-          <h2>Источники и разрешения</h2>
-          <Fields data={source.manifest} title="Допуск и источники" />
-        </section>
-        <section id="limitations">
-          <h2>Ограничения</h2>
-          {passport && (
-            <p>
-              Аналитическое представление APELSINAI не заменяет выписку ЕГРН,
-              кадастровый документ или профессиональный отчёт об оценке. Цены
-              предложения не подтверждают факт сделки.
-            </p>
+        <main>
+          {doc.identity && (
+            <section id="identity">
+              <h2>Идентичность</h2>
+              <Fields data={doc.identity} title="Идентичность" />
+            </section>
           )}
-          {limitations.length > 0 && (
-            <ul>
-              {limitations.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
+          {optional.length > 4 && profile !== "executive" && (
+            <nav aria-label="Содержание">
+              <h2>Содержание</h2>
+              <ol>
+                {optional.map((part, index) => (
+                  <li key={part.key}>
+                    <a href={"#part-" + index}>{part.title}</a>
+                  </li>
+                ))}
+              </ol>
+            </nav>
           )}
-        </section>
-        {profile === "full" && (
-          <section>
-            <h2>Приложение · параметры исходной версии</h2>
-            <Fields data={doc.parameters} title="Параметры" />
+          {optional.map((part, index) => (
+            <section key={part.key} id={"part-" + index}>
+              <h2>
+                {part.title === doc.title
+                  ? "Результаты и исходные показатели"
+                  : part.title}
+              </h2>
+              <p className="status">{states[part.status] ?? part.status}</p>
+              {sectionContent(part)}
+            </section>
+          ))}
+          <section id="sources">
+            <h2>Источники и разрешения</h2>
+            <Fields data={source.manifest} title="Допуск и источники" />
           </section>
-        )}
-        <section id="manifest">
-          {profile === "executive" ? (
-            <p className="caption">
-              Манифест представления · Дефиниция {manifest.source_definition_id}
-              . Разделы: {selected.map((part) => part.title).join(" · ")}.
-            </p>
-          ) : (
-            <>
-              <h2>Манифест представления</h2>
-              <Fields
-                data={{
-                  ...manifest,
-                  included_sections: selected.map((part) => part.title),
-                }}
-                title="Версии и состав"
-              />
-            </>
+          <section id="limitations">
+            <h2>Ограничения</h2>
+            {passport && (
+              <p>
+                Аналитическое представление APELSINAI не заменяет выписку ЕГРН,
+                кадастровый документ или профессиональный отчёт об оценке. Цены
+                предложения не подтверждают факт сделки.
+              </p>
+            )}
+            {limitations.length > 0 && (
+              <ul>
+                {limitations.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            )}
+          </section>
+          {profile === "full" && (
+            <section>
+              <h2>Приложение · параметры исходной версии</h2>
+              <Fields data={doc.parameters} title="Параметры" />
+            </section>
           )}
-        </section>
+          <section id="manifest">
+            {profile === "executive" ? (
+              <p className="caption">
+                Манифест представления · Дефиниция{" "}
+                {manifest.source_definition_id}. Разделы:{" "}
+                {selected.map((part) => part.title).join(" · ")}.
+              </p>
+            ) : (
+              <>
+                <h2>Манифест представления</h2>
+                <Fields
+                  data={{
+                    ...manifest,
+                    included_sections: selected.map((part) => part.title),
+                  }}
+                  title="Версии и состав"
+                />
+              </>
+            )}
+          </section>
+        </main>
         <template id="reip-export-manifest">
           {JSON.stringify(manifest)}
         </template>

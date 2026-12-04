@@ -399,7 +399,7 @@ export default function FeatureStudio({ version }: { version: string }) {
           </p>
         )}
       </Panel>
-      <Panel title="Сформировать Feature Dataset">
+      <Panel title="Сформировать набор признаков">
         <div className="record-filters">
           <label className="field">
             <span>Политика AI</span>
@@ -500,7 +500,7 @@ export default function FeatureStudio({ version }: { version: string }) {
               })
             }
           >
-            Создать Feature Dataset
+            Создать набор признаков
           </ActionButton>
         </div>
       </Panel>

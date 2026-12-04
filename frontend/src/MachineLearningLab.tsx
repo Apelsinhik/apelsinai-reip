@@ -361,7 +361,7 @@ function Workspace({
             </select>
           </label>
           <label className="field">
-            <span>Random seed</span>
+            <span>Начальное число генератора (seed)</span>
             <input
               type="number"
               min="0"
@@ -408,7 +408,7 @@ function Workspace({
           )}
           {algorithm === "ridge" && (
             <label className="field">
-              <span>Alpha</span>
+              <span>Коэффициент регуляризации (alpha)</span>
               <input
                 type="number"
                 min="0.000001"
@@ -628,7 +628,7 @@ export default function MachineLearningLab() {
                     </select>
                   </label>
                   <label className="field">
-                    <span>Feature Dataset</span>
+                    <span>Набор признаков</span>
                     <select
                       value={entry?.id ?? ""}
                       onChange={(event) => setChosen(event.currentTarget.value)}

@@ -75,7 +75,7 @@ test("reviews competing AI evidence and reopens the persisted decision", async (
   ).toBeVisible();
   await page.goto("/research/listings?version=" + version);
   await page.getByRole("button", { name: "Строка 1", exact: true }).click();
-  await page.getByText("AI Enriched Attributes", { exact: true }).click();
+  await page.getByText("Характеристики из описания", { exact: true }).click();
   await expect(
     page.getByText("Год постройки · 1974 · Выбрано оператором"),
   ).toBeVisible();

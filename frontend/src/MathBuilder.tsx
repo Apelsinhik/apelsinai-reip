@@ -983,8 +983,8 @@ export default function MathBuilder() {
               ) ?? items[0];
             return (
               <>
-                <Panel title="Входной Feature Dataset">
-                  <Field name="Feature Dataset">
+                <Panel title="Входной набор признаков">
+                  <Field name="Набор признаков">
                     <select
                       value={entry?.id ?? ""}
                       onChange={(e) => {

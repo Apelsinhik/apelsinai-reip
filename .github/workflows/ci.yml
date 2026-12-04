@@ -35,3 +35,4 @@ jobs:
       - run: npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
       - run: npm --prefix frontend run format:check
       - run: npm --prefix frontend run build
+      - run: node scripts/check_brand.mjs public frontend/dist data/ci/public-brand.json
